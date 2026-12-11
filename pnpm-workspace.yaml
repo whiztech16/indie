@@ -1,5 +1,10 @@
 packages:
-  - "apps/*"
-  - "packages/*"
+  - api
+  - web
+  - worker
+  - agent
+  - db
+  - shared
+  - services
 allowBuilds:
-  esbuild: false
+  esbuild: set this to true or false
