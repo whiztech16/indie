@@ -1,7 +1,8 @@
 import { clerkClient } from "@clerk/express";
 import type { User } from "@indie/db";
 import { AppError } from "../../errors";
-import { createUserIfMissing, findArtistByUserId, findUserByClerkId } from "./auth.repository";
+import { findArtistByUserId } from "../artists/artists.repository";
+import { createUserIfMissing, findUserByClerkId } from "./auth.repository";
 
 export async function getOrCreateUser(clerkUserId: string): Promise<User> {
   const existing = await findUserByClerkId(clerkUserId);
@@ -20,6 +21,6 @@ export async function getCurrentUser(user: User) {
     id: user.id,
     email: user.email,
     onboardingStep: artist?.onboardingStep ?? 0,
-    onboardingComplete: artist?.onboardingCompletedAt != null,
+        onboardingComplete: artist?.onboardingCompletedAt != null,
   };
 }

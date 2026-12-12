@@ -4,16 +4,19 @@ import helmet from "helmet";
 import { clerkMiddleware } from "@clerk/express";
 import { env } from "./env";
 import { errorHandler } from "./errors";
+import { artistsRouter } from "./modules/artists/artists.routes";
 import { authRouter } from "./modules/auth/auth.routes";
+import { onboardingRouter } from "./modules/onboarding/onboarding.routes";
 
 const appOrigin = new URL(env.APP_URL).origin;
+const authorizedParties = env.NODE_ENV === "development" ? undefined : [appOrigin];
 
 export const app = express();
 
 app.use(helmet());
 app.use(cors({ origin: appOrigin, credentials: true }));
 app.use(express.json({ limit: "100kb" }));
-app.use(clerkMiddleware({ authorizedParties: [appOrigin] }));
+app.use(clerkMiddleware({ authorizedParties }));
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
@@ -21,6 +24,8 @@ app.get("/api/health", (_req, res) => {
 
 const v1 = express.Router();
 v1.use("/auth", authRouter);
+v1.use("/artists", artistsRouter);
+v1.use("/onboarding", onboardingRouter);
 
 app.use("/api/v1", v1);
 
