@@ -1,12 +1,17 @@
 import { z } from "zod";
 
+const emptyToUndefined = (value: unknown) => (value === "" ? undefined : value);
+
 const schema = z.object({
   DATABASE_URL: z.string().min(1),
   CLERK_PUBLISHABLE_KEY: z.string().min(1),
   CLERK_SECRET_KEY: z.string().min(1),
+    CLERK_WEBHOOK_SIGNING_SECRET: z.preprocess(emptyToUndefined, z.string().startsWith("whsec_").optional()),
   APP_URL: z.string().url(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-    NODE_ENV: z.enum(["development", "production", "test"]).default("production"),
+  NODE_ENV: z.enum(["development", "production", "test"]).default("production"),
+  BREVO_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+  BREVO_SENDER_EMAIL: z.preprocess(emptyToUndefined, z.string().email().optional()),
 });
 
 const result = schema.safeParse(process.env);

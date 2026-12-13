@@ -46,6 +46,6 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     return;
   }
 
-  logError(err, { method: req.method, path: req.path });
+  logError(err, { method: req.method, path: (req.originalUrl || req.path).split("?")[0] });
   res.status(500).json({ error: "Something went wrong" });
 };

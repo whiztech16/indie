@@ -1,0 +1,15 @@
+{
+  "name": "@indie/services",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./email": "./email/brevo.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12"
+  }
+}
