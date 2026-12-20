@@ -5,6 +5,7 @@ import { clerkMiddleware } from "@clerk/express";
 import { env } from "./env";
 import { errorHandler } from "./errors";
 import { apiRateLimit } from "./middleware/rate-limit";
+import { requestLogger } from "./middleware/request-logger";
 import { artistsRouter } from "./modules/artists/artists.routes";
 import { authRouter } from "./modules/auth/auth.routes";
 import { onboardingRouter } from "./modules/onboarding/onboarding.routes";
@@ -15,7 +16,12 @@ const authorizedParties = env.NODE_ENV === "development" ? undefined : [appOrigi
 
 export const app = express();
 
+if (env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+
 app.use(helmet());
+app.use(requestLogger);
 app.use(cors({ origin: appOrigin, credentials: true }));
 
 if (env.CLERK_WEBHOOK_SIGNING_SECRET) {

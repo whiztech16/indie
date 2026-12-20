@@ -1,89 +1,103 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { Seo } from "../../../components/Seo";
+import { AUTH_BG_SRC, LOGO_SRC } from "../../../lib/site";
 
 type Props = {
-  seoTitle: string;
-  heading: string;
-  subheading: string;
-  footerPrompt: string;
-  footerLinkLabel: string;
-  footerLinkTo: string;
+  action?: ReactNode;
+  onBack: () => void;
+  hideBack?: boolean;
+  showForward?: boolean;
+  onForward?: () => void;
   children: ReactNode;
 };
 
+const ARROW_BUTTON =
+  "inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-slate-200 text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 hover:text-black disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-transparent disabled:hover:text-stone-700";
+
 export function AuthLayout({
-  seoTitle,
-  heading,
-  subheading,
-  footerPrompt,
-  footerLinkLabel,
-  footerLinkTo,
+  action,
+  onBack,
+  hideBack,
+  showForward,
+  onForward,
   children,
-}: Props) {
+}: Readonly<Props>) {
   return (
-    <main className="grid min-h-screen bg-stone-50 text-stone-900 lg:grid-cols-2">
-      <Seo title={seoTitle} noindex />
-
-      <section className="hidden flex-col justify-between bg-stone-950 p-12 text-stone-100 lg:flex">
-        <Link to="/" className="flex items-center gap-2.5 self-start">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-amber-400 text-sm font-bold text-stone-950">
-            I
-          </span>
-          <span className="text-lg font-semibold tracking-tight">Indie</span>
-        </Link>
-
-        <div className="max-w-md space-y-6">
-          <p className="text-xs font-medium tracking-widest text-amber-400 uppercase">
-            AI Release Promotion
-          </p>
-          <h2 className="text-3xl leading-tight font-semibold tracking-tight text-white">
-            Get your music in front of the right curators, blogs, and radio.
-          </h2>
-          <ul className="space-y-3 text-sm text-stone-300">
-            <li className="flex items-start gap-2.5">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
-              <span>Researches blogs, playlists, and shows tailored to your sound</span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
-              <span>Drafts personal pitches you review and approve first</span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
-              <span>Sends directly from your own email and tracks every reply</span>
-            </li>
-          </ul>
+    <main className="font-auth grid min-h-screen bg-white md:grid-cols-2">
+      <section
+        className="relative hidden bg-[#1c1410] bg-cover bg-center md:sticky md:top-0 md:block md:h-screen"
+        style={{ backgroundImage: `url('${AUTH_BG_SRC}')` }}
+      >
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/20" />
+        <div className="relative flex h-full flex-col justify-between p-12 text-white antialiased lg:p-16">
+          <img src={LOGO_SRC} alt="Indie" className="h-10 w-auto self-start brightness-0 invert" />
+          <div>
+            <h2 className="max-w-sm font-serif text-3xl font-normal leading-snug tracking-tight text-white/95 lg:text-4xl">
+              Your music deserves to be heard.
+            </h2>
+            <p className="mt-3 max-w-sm text-sm font-light leading-relaxed text-white/75">
+              Reach more listeners, grow your audience and build your presence.
+            </p>
+          </div>
         </div>
-
-        <p className="text-xs text-stone-500">Built for independent artists.</p>
       </section>
 
-      <section className="flex items-center justify-center px-6 py-12 sm:px-10">
-        <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-8 shadow-sm">
-          <Link to="/" className="mb-6 inline-flex items-center gap-2 lg:hidden">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-stone-950 text-xs font-bold text-amber-400">
-              I
-            </span>
-            <span className="text-base font-semibold tracking-tight">Indie</span>
-          </Link>
-
-          <div className="mb-6 space-y-1.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-stone-950">{heading}</h1>
-            <p className="text-sm text-stone-600">{subheading}</p>
-          </div>
-
-          {children}
-
-          <p className="mt-6 text-center text-sm text-stone-600">
-            {footerPrompt}{" "}
-            <Link
-              to={footerLinkTo}
-              className="font-medium text-stone-950 underline underline-offset-4 hover:text-stone-700"
-            >
-              {footerLinkLabel}
+      <section className="flex min-h-screen flex-col overflow-x-hidden px-6 py-8 md:px-12 lg:px-20">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            {!hideBack && (
+              <button type="button" onClick={onBack} aria-label="Go back" className={ARROW_BUTTON}>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M19 12H5" />
+                  <path d="m12 19-7-7 7-7" />
+                </svg>
+              </button>
+            )}
+            <Link to="/" aria-label="Indie home" className="md:hidden">
+              <img src={LOGO_SRC} alt="Indie" className="h-9 w-auto" />
             </Link>
-          </p>
+          </div>
+          <div className="ml-auto flex items-center gap-3">
+            {showForward && (
+              <button
+                type="button"
+                onClick={onForward}
+                disabled={!onForward}
+                aria-label="Go forward"
+                className={ARROW_BUTTON}
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </button>
+            )}
+            {action}
+          </div>
+        </div>
+
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
+          {children}
         </div>
       </section>
     </main>

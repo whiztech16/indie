@@ -1,86 +1,42 @@
-import { useState, type InputHTMLAttributes } from "react";
+import type { InputHTMLAttributes, ReactNode } from "react";
 
-export function AuthAlert({ message }: { message?: string }) {
-  if (!message) return null;
-  return (
-    <div
-      role="alert"
-      className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
-    >
-      {message}
-    </div>
-  );
-}
-
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
-  id: string;
+export type AuthFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   error?: string;
+  endAdornment?: ReactNode;
 };
 
-export function AuthField({ id, label, error, className = "", ...props }: FieldProps) {
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-stone-800">
-        {label}
-      </label>
-      <input
-        id={id}
-        aria-invalid={Boolean(error)}
-        className={`w-full rounded-lg border px-3.5 py-2.5 text-sm text-stone-950 transition outline-none placeholder:text-stone-400 focus:ring-2 ${
-          error
-            ? "border-red-400 focus:border-red-500 focus:ring-red-100"
-            : "border-stone-300 focus:border-stone-900 focus:ring-stone-200"
-        } ${className}`}
-        {...props}
-      />
-      {error && <p className="text-xs text-red-600">{error}</p>}
-    </div>
-  );
-}
-
-type PasswordFieldProps = Omit<FieldProps, "type"> & {
-  rightLabelAction?: React.ReactNode;
-};
-
-export function PasswordField({
-  id,
+export function AuthField({
   label,
   error,
-  rightLabelAction,
-  ...props
-}: PasswordFieldProps) {
-  const [visible, setVisible] = useState(false);
+  id,
+  className = "",
+  placeholder,
+  endAdornment,
+  ...rest
+}: AuthFieldProps) {
+  const inputId = id ?? rest.name;
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between">
-        <label htmlFor={id} className="block text-sm font-medium text-stone-800">
-          {label}
-        </label>
-        {rightLabelAction}
-      </div>
+    <div>
+      <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium text-slate-900">
+        {label}
+      </label>
       <div className="relative">
         <input
-          id={id}
-          type={visible ? "text" : "password"}
-          aria-invalid={Boolean(error)}
-          className={`w-full rounded-lg border py-2.5 pr-16 pl-3.5 text-sm text-stone-950 transition outline-none placeholder:text-stone-400 focus:ring-2 ${
+          id={inputId}
+          placeholder={placeholder ?? label}
+          aria-invalid={error ? true : undefined}
+          className={`w-full rounded-xl border bg-white px-4 py-3 text-sm text-slate-900 transition outline-none placeholder:text-slate-400 focus:ring-2 ${
             error
-              ? "border-red-400 focus:border-red-500 focus:ring-red-100"
-              : "border-stone-300 focus:border-stone-900 focus:ring-stone-200"
-          }`}
-          {...props}
+              ? "border-red-500 focus:border-red-500 focus:ring-red-100"
+              : "border-slate-200 focus:border-stone-900 focus:ring-stone-900/10"
+          } ${endAdornment ? "pr-11" : ""} ${className}`}
+          {...rest}
         />
-        <button
-          type="button"
-          onClick={() => setVisible((v) => !v)}
-          className="absolute inset-y-0 right-0 px-3 text-xs font-medium text-stone-500 hover:text-stone-900"
-        >
-          {visible ? "Hide" : "Show"}
-        </button>
+        {endAdornment}
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
     </div>
   );
 }
@@ -99,7 +55,7 @@ export function GoogleAuthButton({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm font-medium text-stone-900 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60"
+      className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-full border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
     >
       <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
         <path
@@ -127,11 +83,11 @@ export function GoogleAuthButton({
 export function OrDivider() {
   return (
     <div className="relative my-5 flex items-center">
-      <div className="grow border-t border-stone-200" />
-      <span className="mx-3 shrink-0 text-xs font-medium tracking-wider text-stone-400 uppercase">
+      <div className="grow border-t border-slate-200" />
+      <span className="mx-3 shrink-0 text-xs font-medium tracking-wider text-slate-400 uppercase">
         or
       </span>
-      <div className="grow border-t border-stone-200" />
+      <div className="grow border-t border-slate-200" />
     </div>
   );
 }

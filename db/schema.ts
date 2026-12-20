@@ -84,7 +84,6 @@ export const artists = pgTable("artists", {
   photoKey: text("photo_key"),
   mainGenre: text("main_genre"),
   subgenres: text("subgenres").array().notNull().default([]),
-  similarArtists: text("similar_artists").array().notNull().default([]),
   lyricsLanguage: text("lyrics_language"),
   highlights: text("highlights"),
   musicLinks: jsonb("music_links").$type<Record<string, string>>().notNull().default({}),

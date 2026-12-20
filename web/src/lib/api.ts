@@ -18,6 +18,7 @@ export function useApi() {
     async <T>(path: string, init: RequestInit = {}): Promise<T> => {
       const token = await getToken();
       const response = await fetch(`/api/v1${path}`, {
+        signal: init.signal ?? AbortSignal.timeout(15_000),
         ...init,
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       });

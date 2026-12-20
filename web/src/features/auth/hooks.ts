@@ -11,11 +11,13 @@ export type Me = {
 
 export function useMe() {
   const api = useApi();
-  const { userId } = useAuth();
+  const { isLoaded, userId } = useAuth();
 
   return useQuery({
     queryKey: ["me", userId],
     queryFn: () => api<Me>("/auth/me"),
+    enabled: isLoaded && Boolean(userId),
     staleTime: 5 * 60_000,
+    retry: 1,
   });
 }

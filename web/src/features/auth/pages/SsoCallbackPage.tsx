@@ -1,6 +1,7 @@
 import { HandleSSOCallback } from "@clerk/react";
 import { useNavigate } from "react-router";
 import { Seo } from "../../../components/Seo";
+import { AFTER_AUTH_PATH } from "../../../lib/site";
 import { createAuthNavigate } from "../utils";
 
 export function SsoCallbackPage() {
@@ -14,9 +15,13 @@ export function SsoCallbackPage() {
         <p className="text-sm text-stone-600">Finishing Google sign-in...</p>
       </div>
       <HandleSSOCallback
-        navigateToApp={createAuthNavigate(navigate, "/app")}
-        navigateToSignIn={() => navigate("/login", { replace: true })}
-        navigateToSignUp={() => navigate("/signup", { replace: true })}
+        navigateToApp={createAuthNavigate(navigate, AFTER_AUTH_PATH)}
+        navigateToSignIn={() => {
+          void navigate("/login", { replace: true });
+        }}
+        navigateToSignUp={() => {
+          void navigate("/signup", { replace: true });
+        }}
       />
     </main>
   );

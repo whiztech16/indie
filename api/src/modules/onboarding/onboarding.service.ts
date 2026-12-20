@@ -1,5 +1,6 @@
 import type { Artist, User } from "@indie/db";
 import type { GoalsStep, IdentityStep, MusicStep, SocialStep } from "@indie/shared";
+import { definedOnly } from "../../definedOnly";
 import { AppError } from "../../errors";
 import { findArtistByUserId, updateArtist } from "../artists/artists.repository";
 import { saveIdentity, updateArtistWithBaselines } from "./onboarding.repository";
@@ -12,12 +13,6 @@ const BASELINE_METRICS = [
   { key: "instagramFollowers", platform: "instagram", metric: "followers" },
   { key: "tiktokFollowers", platform: "tiktok", metric: "followers" },
 ] as const;
-
-function definedOnly(values: Record<string, string | undefined>): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(values).filter((entry): entry is [string, string] => entry[1] !== undefined),
-  );
-}
 
 function baselineRows(baseline: SocialStep["baseline"]) {
   return BASELINE_METRICS.flatMap(({ key, platform, metric }) => {
@@ -49,7 +44,6 @@ export async function saveMusicStep(user: User, data: MusicStep): Promise<Artist
   return updateArtist(user.id, {
     mainGenre: data.mainGenre,
     subgenres: data.subgenres,
-    similarArtists: data.similarArtists,
     lyricsLanguage: data.lyricsLanguage ?? null,
     highlights: data.highlights ?? null,
     musicLinks: definedOnly(data.musicLinks),
