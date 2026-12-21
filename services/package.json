@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "exports": {
-    "./email": "./email/brevo.ts"
+    "./email": "./email/brevo.ts",
+        "./storage": "./storage/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

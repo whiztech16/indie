@@ -10,6 +10,9 @@ import { artistsRouter } from "./modules/artists/artists.routes";
 import { authRouter } from "./modules/auth/auth.routes";
 import { onboardingRouter } from "./modules/onboarding/onboarding.routes";
 import { webhooksRouter } from "./modules/webhooks/webhooks.routes";
+import { filesRouter } from "./modules/files/files.routes";
+import { releasesRouter } from "./modules/releases/releases.routes";
+
 
 const appOrigin = new URL(env.APP_URL).origin;
 const authorizedParties = env.NODE_ENV === "development" ? undefined : [appOrigin];
@@ -40,6 +43,8 @@ const v1 = express.Router();
 v1.use("/auth", authRouter);
 v1.use("/artists", artistsRouter);
 v1.use("/onboarding", onboardingRouter);
+v1.use("/releases", releasesRouter);
+v1.use("/files", filesRouter);
 
 app.use("/api/v1", v1);
 

@@ -41,6 +41,10 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   }
 
   const status = (err as { status?: number } | null | undefined)?.status;
+  if (status === 413) {
+    res.status(413).json({ error: "That file is too large." });
+    return;
+  }
   if (typeof status === "number" && status >= 400 && status < 500) {
     res.status(status).json({ error: "Bad request" });
     return;

@@ -12,6 +12,9 @@ const schema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("production"),
   BREVO_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   BREVO_SENDER_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
+      STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+    LOCAL_STORAGE_DIR: z.string().min(1).default("./uploads"),
+    FILE_SIGNING_SECRET: z.string().min(32, "Use at least 32 characters"),
 });
 
 const result = schema.safeParse(process.env);

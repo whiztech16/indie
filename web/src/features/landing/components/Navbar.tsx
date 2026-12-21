@@ -10,7 +10,7 @@ const NAV_LINKS = [
 ];
 
 const linkStyle =
-  "whitespace-nowrap text-sm uppercase tracking-wide underline-offset-4 hover:underline";
+  "whitespace-nowrap text-sm uppercase tracking-wide transition-opacity hover:opacity-60";
 
 export function Navbar() {
   const [open, setOpen] = useState(false);

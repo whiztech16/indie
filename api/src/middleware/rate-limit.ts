@@ -24,3 +24,4 @@ export const apiRateLimit = createRateLimiter(60_000, 120);
 
 // Tighter limit for onboarding/profile writes
 export const writeRateLimit = createRateLimiter(15 * 60_000, 30);
+export const releaseRateLimit = createRateLimiter(15 * 60_000, 60);

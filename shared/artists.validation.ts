@@ -1,19 +1,6 @@
 import { z } from "zod";
 import { BUDGET_BANDS, MAIN_GOALS } from "./enums";
-
-const REQUIRED = "Please complete this field.";
-const tooLong = (max: number) => `Please use ${max} characters or fewer.`;
-
-const text = (max: number) => z.string().trim().min(1, REQUIRED).max(max, tooLong(max));
-const optionalText = (max: number) => z.string().trim().max(max, tooLong(max)).optional();
-
-const httpUrl = z
-  .string()
-  .trim()
-  .max(300, "That link is too long.")
-  .pipe(z.url("Please enter a valid link."))
-  .refine((value) => /^https?:\/\//i.test(value), "Links must start with http:// or https://")
-  .optional();
+import { httpUrl, optionalText, text, tooLong } from "./common";
 
 const handle = z
   .string()
