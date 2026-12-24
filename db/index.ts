@@ -1,3 +1,3 @@
 export * from "./client";
 export * from "./schema";
-export { and, desc, eq, sql } from "drizzle-orm";
+export { and, desc, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";

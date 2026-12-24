@@ -5,8 +5,24 @@
   --color-cream: #f8f7f4;
   --color-ink: #0b0b0b;
   --color-line: #b1aea4;
+
+  --color-lemon: #b5e550;
+  --color-lemon-soft: #effbd7;
+  --color-lemon-gradient: #e4f9b8;
+  --color-lemon-hover: #e3f5b8;
+  --color-lemon-dark: #315500;
+  --color-body: #111111;
+  --color-subtle: #5f606b;
+  --color-panel: #f6f6f6;
+  --color-hairline: #e9eaec;
+  --color-outline: #a1a1aa;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fee2e2;
+
   --font-serif: "Playfair Display", Georgia, serif;
-  --font-auth: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-auth: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-ui: "Inter", ui-sans-serif, system-ui, sans-serif;
+
   --animate-slide-in: slide-in 0.35s ease-out;
   --animate-slide-in-left: slide-in-left 0.35s ease-out;
 

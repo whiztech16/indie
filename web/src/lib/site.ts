@@ -12,3 +12,4 @@ export const AFTER_AUTH_PATH = "/app";
 // New email/password accounts always start onboarding.
 export const AFTER_SIGNUP_PATH = "/onboarding";
 export const ONBOARDING_PATH = "/onboarding";
+export const APP_HOME_PATH = "/app";

@@ -1,16 +1,22 @@
-import { Navigate, createBrowserRouter } from "react-router";
+import { createBrowserRouter } from "react-router";
+import { AppShell } from "./components/layout/AppShell";
+import { OnboardedRoute } from "./components/layout/OnboardedRoute";
 import { ProtectedRoute } from "./components/layout/ProtectedRoute";
 import { AuthShell } from "./features/auth/components/AuthShell";
 import { ForgotPasswordPage } from "./features/auth/pages/ForgotPasswordPage";
 import { LoginPage } from "./features/auth/pages/LoginPage";
 import { SignUpPage } from "./features/auth/pages/SignUpPage";
+import { SsoCallbackPage } from "./features/auth/pages/SsoCallbackPage";
+import { NotFoundPage } from "./features/errors/pages/NotFoundPage";
 import { LandingPage } from "./features/landing/pages/LandingPage";
 import { PrivacyPage } from "./features/legal/pages/PrivacyPage";
 import { TermsPage } from "./features/legal/pages/TermsPage";
 import { OnboardingPage } from "./features/onboarding/pages/OnboardingPage";
+import { DashboardPage } from "./features/dashboard/pages/DashboardPage";
 
 export const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
+  { path: "/sso-callback", element: <SsoCallbackPage /> },
   { path: "/privacy", element: <PrivacyPage /> },
   { path: "/terms", element: <TermsPage /> },
   {
@@ -25,5 +31,19 @@ export const router = createBrowserRouter([
       },
     ],
   },
-  { path: "*", element: <Navigate to="/" replace /> },
+  {
+    element: <ProtectedRoute />,
+    children: [
+      {
+        element: <OnboardedRoute />,
+        children: [
+          {
+            element: <AppShell />,
+            children: [{ path: "/app", element: <DashboardPage /> }],
+          },
+        ],
+      },
+    ],
+  },
+  { path: "*", element: <NotFoundPage /> },
 ]);

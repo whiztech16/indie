@@ -1,21 +1,47 @@
-import { UserButton } from "@clerk/react";
-import { useMe } from "../../auth/hooks";
+import { useState } from "react";
 import { Seo } from "../../../components/Seo";
+import { buttonClass } from "../../../components/ui/buttonClass";
+import { CampaignsCard } from "../components/CampaignsCard";
+import { DashboardSkeleton } from "../components/DashboardSkeleton";
+import { MetricCards } from "../components/MetricCards";
+import { OutreachProgressCard } from "../components/OutreachProgressCard";
+import { WelcomeSection } from "../components/WelcomeSection";
+import { useDashboard } from "../hooks";
+
 export function DashboardPage() {
-  const { data, error, isPending } = useMe();
+  const [days, setDays] = useState(30);
+  const { data, error, isPending, refetch } = useDashboard(days);
+
+  if (isPending) return <DashboardSkeleton />;
+
+  if (error || !data) {
+    return (
+      <div role="alert" className="py-10">
+        <p>Something went wrong. Please try again.</p>
+        <button
+          type="button"
+          onClick={() => {
+            void refetch();
+          }}
+          className={`${buttonClass("outline")} mt-4`}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   return (
-    <main className="mx-auto max-w-xl p-8">
-        <Seo title="Dashboard | Indie" noindex />
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Indie</h1>
-        <UserButton />
+    <>
+      <Seo title="Dashboard | Indie" noindex />
+      <div className="space-y-6 md:space-y-8 2xl:space-y-9">
+        <WelcomeSection name={data.artist.stageName} />
+        <MetricCards data={data} days={days} onDaysChange={setDays} />
+        <div className="grid gap-4 md:gap-5 xl:grid-cols-2 2xl:gap-[26px]">
+          <CampaignsCard data={data} />
+          <OutreachProgressCard data={data} />
+        </div>
       </div>
-      {isPending && <p className="mt-6">Loading...</p>}
-      {error && <p className="mt-6 text-red-600">{error.message}</p>}
-      {data && (
-        <pre className="mt-6 rounded bg-gray-100 p-4 text-sm">{JSON.stringify(data, null, 2)}</pre>
-      )}
-    </main>
+    </>
   );
 }
