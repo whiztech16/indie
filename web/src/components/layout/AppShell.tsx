@@ -1,19 +1,31 @@
-import { UserButton } from "@clerk/react";
-import { Bell, Menu, Search } from "lucide-react";
+import { Bell, ChevronLeft, Menu, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { LOGO_SRC } from "../../lib/site";
+import { AccountMenu } from "./AccountMenu";
 import { BottomNav } from "./BottomNav";
 import { Sidebar } from "./Sidebar";
 
 function titleFor(pathname: string): string {
   if (pathname === "/app/releases" || pathname.startsWith("/app/releases/")) return "Releases";
+  if (pathname === "/app/profile" || pathname.startsWith("/app/profile/")) return "Profile";
+  if (pathname === "/app/settings" || pathname.startsWith("/app/settings/")) return "Settings";
   return "Dashboard";
 }
 
 export function AppShell() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const isSettings = pathname === "/app/settings" || pathname.startsWith("/app/settings/");
+
+  function handleMobileBack() {
+    if (window.history.length > 1) {
+      void navigate(-1);
+      return;
+    }
+    void navigate("/app");
+  }
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -49,7 +61,32 @@ export function AppShell() {
       )}
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-hairline bg-white px-4 md:h-20 md:px-8 2xl:h-[100px] 2xl:pl-9 2xl:pr-8">
+        {isSettings ? (
+          <header className="sticky top-0 z-30 grid h-16 grid-cols-[2.5rem_1fr_2.5rem] items-center bg-white px-4 md:hidden">
+            <button
+              type="button"
+              onClick={handleMobileBack}
+              aria-label="Go back"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-body hover:bg-panel"
+            >
+              <ChevronLeft size={22} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            <p className="text-center text-lg font-semibold leading-6 text-body">
+              {pathname.startsWith("/app/settings/account")
+                ? "Account"
+                : pathname.startsWith("/app/settings/security")
+                  ? "Security"
+                  : "Settings"}
+            </p>
+            <span aria-hidden="true" />
+          </header>
+        ) : null}
+
+        <header
+          className={`sticky top-0 z-30 h-16 items-center gap-3 border-b border-hairline bg-white px-4 md:h-20 md:px-8 2xl:h-[100px] 2xl:pl-9 2xl:pr-8 ${
+            isSettings ? "hidden md:flex" : "flex"
+          }`}
+        >
           <button
             type="button"
             aria-label="Open menu"
@@ -100,25 +137,21 @@ export function AppShell() {
                 />
               </button>
 
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center lg:h-11 lg:w-11">
-                <UserButton
-                  appearance={{
-                    elements: {
-                      avatarBox: "h-10 w-10 lg:h-11 lg:w-11",
-                    },
-                  }}
-                />
-              </div>
+              <AccountMenu />
             </div>
           </div>
         </header>
 
-        <main className="flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-10 md:pt-7 2xl:pb-12 2xl:pl-9 2xl:pr-8 2xl:pt-8">
+        <main
+          className={`flex-1 px-4 pt-4 md:px-8 md:pb-10 md:pt-7 2xl:pb-12 2xl:pl-9 2xl:pr-8 2xl:pt-8 ${
+            isSettings ? "pb-8" : "pb-24 pt-6"
+          }`}
+        >
           <Outlet />
         </main>
       </div>
 
-      <BottomNav />
+      {!isSettings && <BottomNav />}
     </div>
   );
 }

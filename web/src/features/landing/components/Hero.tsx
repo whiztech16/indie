@@ -16,16 +16,16 @@ export function Hero() {
 
         <div className="mt-10 flex items-center justify-center gap-8">
           <Link
-            to="/login"
+            to="/signup"
             className="bg-ink px-8 py-3 text-sm font-medium text-cream transition-opacity hover:opacity-85"
           >
-            Login
+            Get Started
           </Link>
           <Link
-            to="/signup"
+            to="/login"
             className="border-b border-ink pb-0.5 text-sm font-medium text-ink transition-opacity hover:opacity-70"
           >
-            Get Started
+            Login
           </Link>
         </div>
       </div>

@@ -61,14 +61,17 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </nav>
 
-      <span
-        aria-disabled="true"
-        title="Coming soon"
-        className={`${base} mt-auto cursor-not-allowed text-body`}
+      <NavLink
+        to="/app/settings"
+        end
+        onClick={onNavigate}
+        className={({ isActive }) =>
+          `${base} mt-auto ${isActive ? "bg-black text-white" : "text-body hover:bg-panel"}`
+        }
       >
         <Settings size={22} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
         Settings
-      </span>
+      </NavLink>
     </div>
   );
 }

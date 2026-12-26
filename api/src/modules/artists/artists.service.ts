@@ -1,13 +1,17 @@
+import { randomUUID } from "node:crypto";
 import type { Artist, NewArtist, User } from "@indie/db";
-import type { ProfileUpdate } from "@indie/shared";
+import { PHOTO_LIMITS, type ProfileUpdate } from "@indie/shared";
+import { imageSize } from "image-size";
 import { definedOnly } from "../../definedOnly";
-import { AppError } from "../../errors";
+import { AppError, logError } from "../../errors";
+import { FILE_URL_SECONDS, storage } from "../../storage";
 import { findArtistByUserId, updateArtist } from "./artists.repository";
 
 export type Profile = ReturnType<typeof toProfile>;
 
 export function toProfile(artist: Artist) {
   return {
+    photoUrl: artist.photoKey ? storage.signedUrl(artist.photoKey, FILE_URL_SECONDS) : null,
     stageName: artist.stageName,
     country: artist.country,
     city: artist.city,
@@ -32,17 +36,46 @@ function clearable(value: string | undefined): string | null | undefined {
   return value.trim() === "" ? null : value;
 }
 
+async function requireProfile(user: User): Promise<Artist> {
+  const artist = await findArtistByUserId(user.id);
+  if (!artist) throw new AppError(404, "Profile not found");
+  if (!artist.onboardingCompletedAt) {
+    throw new AppError(409, "Finish setting up your profile first");
+  }
+  return artist;
+}
+
+const MAX_PHOTO_PIXELS = 8000;
+
+function photoExtension(data: Buffer): "jpg" | "png" {
+  let info: { type?: string; width?: number; height?: number };
+  try {
+    info = imageSize(data);
+  } catch {
+    throw new AppError(400, "Please upload a JPG or PNG image.");
+  }
+  if (info.type !== "jpg" && info.type !== "png") {
+    throw new AppError(400, "Please upload a JPG or PNG image.");
+  }
+  const min = PHOTO_LIMITS.minPixels;
+  const width = info.width ?? 0;
+  const height = info.height ?? 0;
+  if (width < min || height < min) {
+    throw new AppError(400, `Your photo must be at least ${min} by ${min} pixels.`);
+  }
+  if (width > MAX_PHOTO_PIXELS || height > MAX_PHOTO_PIXELS) {
+    throw new AppError(400, `Your photo must be ${MAX_PHOTO_PIXELS} by ${MAX_PHOTO_PIXELS} pixels or smaller.`);
+  }
+  return info.type;
+}
+
 export async function getMyArtist(user: User): Promise<Profile | null> {
   const artist = await findArtistByUserId(user.id);
   return artist ? toProfile(artist) : null;
 }
 
 export async function updateMyArtist(user: User, data: ProfileUpdate): Promise<Profile> {
-  const artist = await findArtistByUserId(user.id);
-  if (!artist) throw new AppError(404, "Profile not found");
-  if (!artist.onboardingCompletedAt) {
-    throw new AppError(409, "Finish setting up your profile first");
-  }
+  const artist = await requireProfile(user);
 
   const changes = Object.fromEntries(
     Object.entries({
@@ -65,4 +98,37 @@ export async function updateMyArtist(user: User, data: ProfileUpdate): Promise<P
 
   if (Object.keys(changes).length === 0) return toProfile(artist);
   return toProfile(await updateArtist(user.id, changes));
+}
+
+export async function uploadMyPhoto(user: User, body: unknown): Promise<Profile> {
+  const artist = await requireProfile(user);
+  if (!Buffer.isBuffer(body) || body.length === 0) {
+    throw new AppError(400, "Please choose a file to upload.");
+  }
+
+  const key = `${artist.id}/photo/${randomUUID()}.${photoExtension(body)}`;
+  await storage.put(key, body);
+
+  let updated: Artist;
+  try {
+    updated = await updateArtist(user.id, { photoKey: key });
+  } catch (err) {
+    storage.remove(key).catch((removeErr) => logError(removeErr, { where: "removePhoto" }));
+    throw err;
+  }
+
+  if (artist.photoKey) {
+    storage.remove(artist.photoKey).catch((err) => logError(err, { where: "removePhoto" }));
+  }
+  return toProfile(updated);
+}
+
+export async function removeMyPhoto(user: User): Promise<Profile> {
+  const artist = await requireProfile(user);
+  if (!artist.photoKey) return toProfile(artist);
+
+  const previous = artist.photoKey;
+  const updated = await updateArtist(user.id, { photoKey: null });
+  storage.remove(previous).catch((err) => logError(err, { where: "removePhoto" }));
+  return toProfile(updated);
 }

@@ -7,7 +7,6 @@ import { findArtistByUserId } from "../artists/artists.repository";
 import { createUserIfMissing, findUserByClerkId, updateUserEmail } from "./auth.repository";
 
 function sendWelcome(email: string): void {
-  console.log("welcome: configured =", Boolean(env.BREVO_API_KEY), Boolean(env.BREVO_SENDER_EMAIL));
   if (!env.BREVO_API_KEY || !env.BREVO_SENDER_EMAIL) return;
   sendWelcomeEmail(
     {
@@ -17,9 +16,7 @@ function sendWelcome(email: string): void {
       appUrl: env.APP_URL,
     },
     email,
-  )
-    .then(() => console.log("welcome: accepted by Brevo"))
-    .catch((err) => console.error("welcome failed:", err instanceof Error ? err.message : err));
+  ).catch((err) => console.error("welcome failed:", err instanceof Error ? err.message : err));
 }
 
 export async function syncUserFromClerk(clerkUserId: string, email: string): Promise<User> {

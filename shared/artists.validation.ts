@@ -95,3 +95,5 @@ export type MusicStep = z.infer<typeof musicStepSchema>;
 export type SocialStep = z.infer<typeof socialStepSchema>;
 export type GoalsStep = z.infer<typeof goalsStepSchema>;
 export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;
+
+export const PHOTO_LIMITS = { bytes: 5 * 1024 * 1024, minPixels: 400 } as const;

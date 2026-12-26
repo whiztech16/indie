@@ -24,5 +24,5 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Campaigns", icon: Megaphone, mobile: true },
   { label: "AI Assistant", short: "AI", icon: Sparkles, beta: true, mobile: true },
   { label: "Progress", icon: ChartNoAxesColumnIncreasing, mobile: true },
-  { label: "Profile", icon: UserRound },
+  { label: "Profile", to: "/app/profile", icon: UserRound },
 ];

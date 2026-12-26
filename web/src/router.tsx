@@ -13,6 +13,10 @@ import { PrivacyPage } from "./features/legal/pages/PrivacyPage";
 import { TermsPage } from "./features/legal/pages/TermsPage";
 import { OnboardingPage } from "./features/onboarding/pages/OnboardingPage";
 import { DashboardPage } from "./features/dashboard/pages/DashboardPage";
+import { SettingsPage } from "./features/settings/pages/SettingsPage";
+import { AccountSettingsPage } from "./features/settings/pages/AccountSettingsPage";
+import { SecuritySettingsPage } from "./features/settings/pages/SecuritySettingsPage";
+import { ProfilePage } from "./features/profile/pages/ProfilePage";
 
 export const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
@@ -39,7 +43,13 @@ export const router = createBrowserRouter([
         children: [
           {
             element: <AppShell />,
-            children: [{ path: "/app", element: <DashboardPage /> }],
+            children: [
+              { path: "/app", element: <DashboardPage /> },
+              { path: "/app/profile", element: <ProfilePage /> },
+              { path: "/app/settings", element: <SettingsPage /> },
+              { path: "/app/settings/account", element: <AccountSettingsPage /> },
+              { path: "/app/settings/security", element: <SecuritySettingsPage /> },
+            ],
           },
         ],
       },
