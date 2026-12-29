@@ -17,6 +17,8 @@ import { SettingsPage } from "./features/settings/pages/SettingsPage";
 import { AccountSettingsPage } from "./features/settings/pages/AccountSettingsPage";
 import { SecuritySettingsPage } from "./features/settings/pages/SecuritySettingsPage";
 import { ProfilePage } from "./features/profile/pages/ProfilePage";
+import { NewReleasePage } from "./features/releases/pages/NewReleasePage";
+import { ReleasesPage } from "./features/releases/pages/ReleasesPage";
 
 export const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
@@ -45,6 +47,8 @@ export const router = createBrowserRouter([
             element: <AppShell />,
             children: [
               { path: "/app", element: <DashboardPage /> },
+              { path: "/app/releases", element: <ReleasesPage /> },
+              { path: "/app/releases/new", element: <NewReleasePage /> },
               { path: "/app/profile", element: <ProfilePage /> },
               { path: "/app/settings", element: <SettingsPage /> },
               { path: "/app/settings/account", element: <AccountSettingsPage /> },

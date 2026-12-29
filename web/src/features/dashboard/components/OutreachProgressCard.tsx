@@ -1,9 +1,8 @@
-import { ChartNoAxesColumnIncreasing, Plus } from "lucide-react";
+import { ChartNoAxesColumnIncreasing, Plus, Send } from "lucide-react";
 import { Link } from "react-router";
 import { buttonClass } from "../../../components/ui/buttonClass";
 import type { DashboardData } from "../hooks";
 import { EmptyState } from "./EmptyState";
-import { NewCampaignButton } from "./NewCampaignButton";
 
 const STAGES = [
   { key: "researched", label: "Researched" },
@@ -46,7 +45,15 @@ export function OutreachProgressCard({ data }: { data: DashboardData }) {
           description="Send outreach through a campaign to see your progress here."
           action={
             data.hasReleases ? (
-              <NewCampaignButton variant="outline" />
+              <button
+                type="button"
+                disabled
+                title="Outreach is coming next"
+                className={buttonClass("outline")}
+              >
+                <Send size={18} strokeWidth={1.75} aria-hidden="true" />
+                New outreach
+              </button>
             ) : (
               <Link to="/app/releases/new" className={buttonClass("outline")}>
                 <Plus size={18} strokeWidth={1.75} aria-hidden="true" />

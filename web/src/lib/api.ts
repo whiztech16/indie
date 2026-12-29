@@ -23,6 +23,7 @@ export function useApi() {
     async <T>(path: string, init: RequestInit = {}): Promise<T> => {
       const token = await getToken();
       const response = await fetch(`/api/v1${path}`, {
+        signal: init.signal ?? AbortSignal.timeout(15_000),
         ...init,
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       });
@@ -42,6 +43,7 @@ export function useUpload() {
       const token = await getToken();
       const response = await fetch(`/api/v1${path}`, {
         method: "PUT",
+        signal: AbortSignal.timeout(30_000),
         headers: {
           "Content-Type": file.type || "application/octet-stream",
           Authorization: `Bearer ${token}`,
