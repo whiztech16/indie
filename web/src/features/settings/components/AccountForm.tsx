@@ -21,7 +21,7 @@ import {
 import { useState, type SubmitEvent } from "react";
 import { ApiError } from "../../../lib/api";
 import { matchCountries } from "../../../lib/countries";
-import { issuesToErrors } from "../../../lib/forms";
+import { issuesToErrors, withScheme } from "../../../lib/forms";
 import { matchGenres } from "../../../lib/genres";
 import { matchLanguages } from "../../../lib/languages";
 import { SearchSelect } from "../../onboarding/components/SearchSelect";
@@ -74,12 +74,6 @@ const inputClass =
 function formText(form: FormData, key: string): string {
   const value = form.get(key);
   return typeof value === "string" ? value.trim() : "";
-}
-
-function withScheme(url: string): string {
-  const trimmed = url.trim();
-  if (!trimmed) return "";
-  return /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
 export function AccountForm({ profile }: { profile: ArtistAccountProfile }) {

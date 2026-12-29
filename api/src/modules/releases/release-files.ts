@@ -68,3 +68,48 @@ export async function inspectSnippet(data: Buffer): Promise<{ ext: "mp3" | "wav"
   }
   return { ext };
 }
+
+function detectVideo(data: Buffer): "mp4" | "mov" | "webm" | null {
+  if (data.length < 12) return null;
+  const ascii = (start: number, end: number) => data.subarray(start, end).toString("latin1");
+
+  if (ascii(4, 8) === "ftyp") {
+    const brand = ascii(8, 12);
+    if (brand === "qt  ") return "mov";
+    if (["isom", "iso2", "mp41", "mp42", "avc1", "M4V "].includes(brand)) return "mp4";
+  }
+  if (
+    data[0] === 0x1a &&
+    data[1] === 0x45 &&
+    data[2] === 0xdf &&
+    data[3] === 0xa3
+  ) {
+    return "webm";
+  }
+  return null;
+}
+
+export async function inspectVideoSnippet(data: Buffer): Promise<{ ext: "mp4" | "mov" | "webm" }> {
+  if (data.length > UPLOAD_LIMITS.videoSnippetBytes) {
+    throw new AppError(
+      413,
+      `That video is too large. The limit is ${UPLOAD_LIMITS.videoSnippetBytes / MB} MB.`,
+    );
+  }
+
+  const ext = detectVideo(data);
+  if (!ext) throw new AppError(400, "Please upload an MP4, MOV or WebM video.");
+
+  let seconds: number | undefined;
+  try {
+    seconds = (await parseBuffer(data)).format.duration;
+  } catch {
+    seconds = undefined;
+  }
+
+  const { snippetMinSeconds: min, snippetMaxSeconds: max } = UPLOAD_LIMITS;
+  if (seconds !== undefined && (seconds < min - TOLERANCE_SECONDS || seconds > max + TOLERANCE_SECONDS)) {
+    throw new AppError(400, `Your video snippet must be ${min} to ${max} seconds long.`);
+  }
+  return { ext };
+}

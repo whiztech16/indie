@@ -17,6 +17,7 @@ import { SettingsPage } from "./features/settings/pages/SettingsPage";
 import { AccountSettingsPage } from "./features/settings/pages/AccountSettingsPage";
 import { SecuritySettingsPage } from "./features/settings/pages/SecuritySettingsPage";
 import { ProfilePage } from "./features/profile/pages/ProfilePage";
+import { EditReleasePage } from "./features/releases/pages/EditReleasePage";
 import { NewReleasePage } from "./features/releases/pages/NewReleasePage";
 import { ReleasesPage } from "./features/releases/pages/ReleasesPage";
 
@@ -49,6 +50,7 @@ export const router = createBrowserRouter([
               { path: "/app", element: <DashboardPage /> },
               { path: "/app/releases", element: <ReleasesPage /> },
               { path: "/app/releases/new", element: <NewReleasePage /> },
+              { path: "/app/releases/:id", element: <EditReleasePage /> },
               { path: "/app/profile", element: <ProfilePage /> },
               { path: "/app/settings", element: <SettingsPage /> },
               { path: "/app/settings/account", element: <AccountSettingsPage /> },

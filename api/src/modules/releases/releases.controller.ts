@@ -9,6 +9,7 @@ import {
   updateMyRelease,
   uploadCover as uploadCoverFile,
   uploadSnippet as uploadSnippetFile,
+  uploadVideoSnippet as uploadVideoSnippetFile,
 } from "./releases.service";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,4 +46,7 @@ export const uploadCover = handle((artist, req) =>
 );
 export const uploadSnippet = handle((artist, req) =>
   uploadSnippetFile(artist, releaseId(req), req.body),
+);
+export const uploadVideoSnippet = handle((artist, req) =>
+  uploadVideoSnippetFile(artist, releaseId(req), req.body),
 );

@@ -4,10 +4,11 @@ import { RELEASE_TYPES } from "./enums";
 
 export const UPLOAD_LIMITS = {
   coverBytes: 5 * 1024 * 1024,
-  snippetBytes: 10 * 1024 * 1024,
+  snippetBytes: 20 * 1024 * 1024,
+  videoSnippetBytes: 50 * 1024 * 1024,
   coverMinPixels: 1000,
   snippetMinSeconds: 15,
-  snippetMaxSeconds: 30,
+  snippetMaxSeconds: 70,
 } as const;
 
 function isRealDate(value: string): boolean {
@@ -18,7 +19,7 @@ function isRealDate(value: string): boolean {
 
 const releaseFields = {
   title: text(120),
-  type: z.enum(RELEASE_TYPES, { message: "Please choose a type." }),
+  type: z.enum(RELEASE_TYPES, { error: "Please choose a type." }),
   releaseDate: z
     .string()
     .trim()
@@ -36,7 +37,7 @@ const releaseFields = {
     })
     .strict()
     .optional(),
-  rightsConfirmed: z.literal(true, { message: "Please confirm you own the snippet." }).optional(),
+  rightsConfirmed: z.literal(true, { error: "Please confirm you own the snippet." }).optional(),
 };
 
 export const createReleaseSchema = z.object(releaseFields).strict();

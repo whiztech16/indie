@@ -1,15 +1,16 @@
 import { useAuth } from "@clerk/react";
 import { RELEASE_TYPES, UPLOAD_LIMITS, createReleaseSchema } from "@indie/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { ImagePlus, Music } from "lucide-react";
-import { useId, useState, type SubmitEvent } from "react";
+import { ImagePlus, Link2, Music, Upload, Video } from "lucide-react";
+import { useId, useRef, useState, type SubmitEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { ApiError, useApi, useUpload } from "../../../lib/api";
-import { issuesToErrors } from "../../../lib/forms";
+import { issuesToErrors, withScheme } from "../../../lib/forms";
 import { matchGenres } from "../../../lib/genres";
 import { SearchSelect } from "../../onboarding/components/SearchSelect";
 import { PlatformIcon } from "../../settings/components/PlatformIcon";
 import { TYPE_LABELS, type Release } from "../hooks";
+import { saveRelease, type SaveProgress } from "../saveRelease";
 import { Field } from "./Field";
 import { useObjectUrl } from "./FilePicker";
 
@@ -24,17 +25,13 @@ const MUSIC_LINKS = [
   { key: "soundcloud", label: "SoundCloud link" },
 ] as const;
 
-function withScheme(url: string): string {
-  const trimmed = url.trim();
-  if (!trimmed) return "";
-  return /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
-}
-
 async function checkCover(file: File): Promise<string> {
   if (!["image/jpeg", "image/png"].includes(file.type)) return "Please choose a JPG or PNG image.";
   if (file.size > UPLOAD_LIMITS.coverBytes) return "That image is too large. The limit is 5 MB.";
   try {
-    const { width, height } = await createImageBitmap(file);
+    const bitmap = await createImageBitmap(file);
+    const { width, height } = bitmap;
+    bitmap.close();
     const min = UPLOAD_LIMITS.coverMinPixels;
     if (width < min || height < min) return `Cover art must be at least ${min} × ${min} pixels.`;
     if (width > 8000 || height > 8000) return "Cover art must be 8000 × 8000 pixels or smaller.";
@@ -44,17 +41,39 @@ async function checkCover(file: File): Promise<string> {
   return "";
 }
 
+const snippetLimitMB = UPLOAD_LIMITS.snippetBytes / (1024 * 1024);
+const videoLimitMB = UPLOAD_LIMITS.videoSnippetBytes / (1024 * 1024);
+
 function checkSnippet(file: File): string {
   const okType =
     ["audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/mp4", "audio/x-m4a", "audio/aac"].includes(
       file.type,
     ) || /\.(mp3|wav|m4a)$/i.test(file.name);
   if (!okType) return "Please choose an MP3, WAV, or M4A file.";
-  if (file.size > UPLOAD_LIMITS.snippetBytes) return "That file is too large. The limit is 10 MB.";
+  if (file.size > UPLOAD_LIMITS.snippetBytes) return `That file is too large. The limit is ${snippetLimitMB} MB.`;
   return "";
 }
 
-export function ReleaseForm() {
+function checkVideoSnippet(file: File): string {
+  const okType =
+    ["video/mp4", "video/quicktime", "video/webm"].includes(file.type) ||
+    /\.(mp4|mov|webm)$/i.test(file.name);
+  if (!okType) return "Please choose an MP4, MOV, or WebM video.";
+  if (file.size > UPLOAD_LIMITS.videoSnippetBytes) {
+    return `That video is too large. The limit is ${videoLimitMB} MB.`;
+  }
+  return "";
+}
+
+export function ReleaseForm({
+  release,
+  onCancel,
+  onSaved,
+}: {
+  release?: Release;
+  onCancel?: () => void;
+  onSaved?: () => void;
+}) {
   const api = useApi();
   const upload = useUpload();
   const navigate = useNavigate();
@@ -62,17 +81,25 @@ export function ReleaseForm() {
   const { userId } = useAuth();
   const coverInputId = useId();
   const snippetInputId = useId();
+  const videoInputId = useId();
+  const isEditing = Boolean(release);
+  // Resume after a partial upload without creating a second release.
+  const progress = useRef<SaveProgress>({ uploaded: new Map() });
 
-  const [title, setTitle] = useState("");
-  const [rightsConfirmed, setRightsConfirmed] = useState(false);
+  const [title, setTitle] = useState(release?.title ?? "");
+  const [rightsConfirmed, setRightsConfirmed] = useState(
+    release?.snippetRightsConfirmed ?? false,
+  );
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [snippetFile, setSnippetFile] = useState<File | null>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const coverPreview = useObjectUrl(coverFile);
-  const snippetPreview = useObjectUrl(snippetFile);
+  const coverPreview = useObjectUrl(coverFile) ?? release?.coverUrl ?? null;
+  const snippetPreview = useObjectUrl(snippetFile) ?? release?.snippetUrl ?? null;
+  const videoPreview = useObjectUrl(videoFile) ?? release?.videoSnippetUrl ?? null;
 
   async function onCoverChange(file: File | null) {
     if (!file) {
@@ -94,8 +121,27 @@ export function ReleaseForm() {
     if (!problem) setSnippetFile(file);
   }
 
+  function onVideoChange(file: File | null) {
+    if (!file) {
+      setVideoFile(null);
+      return;
+    }
+    const problem = checkVideoSnippet(file);
+    setErrors((current) => ({ ...current, video: problem }));
+    if (!problem) setVideoFile(file);
+  }
+
+  function refreshRelease() {
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["releases", userId] }),
+      queryClient.invalidateQueries({ queryKey: ["release", userId, progress.current.id] }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard", userId] }),
+    ]);
+  }
+
   async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     setFormError("");
     const form = new FormData(event.currentTarget);
     const text = (key: string) => {
@@ -109,23 +155,29 @@ export function ReleaseForm() {
       if (url) links[key] = url;
     }
 
-    if (snippetFile && !rightsConfirmed) {
-      setErrors({ rightsConfirmed: "Please confirm you own the snippet before uploading." });
-      return;
-    }
-
+    const id = release?.id ?? progress.current.id;
     const result = createReleaseSchema.safeParse({
       title,
       type: text("type"),
-      ...(text("releaseDate") ? { releaseDate: text("releaseDate") } : {}),
-      ...(text("genre") ? { genre: text("genre") } : {}),
+      ...(id || text("releaseDate") ? { releaseDate: text("releaseDate") } : {}),
+      ...(id || text("genre") ? { genre: text("genre") } : {}),
       explicit: form.get("explicit") === "on",
-      ...(Object.keys(links).length > 0 ? { links } : {}),
+      ...(id || Object.keys(links).length > 0 ? { links } : {}),
       ...(rightsConfirmed ? { rightsConfirmed: true } : {}),
     });
 
-    if (!result.success) {
-      setErrors(issuesToErrors(result.error.issues));
+    const nextErrors: Record<string, string> = result.success
+      ? {}
+      : issuesToErrors(result.error.issues);
+
+    if (!coverFile && !release?.coverUrl) nextErrors.cover = "Please upload cover artwork.";
+    if (!snippetFile && !release?.snippetUrl) nextErrors.snippet = "Please upload an audio snippet.";
+    if (!rightsConfirmed) {
+      nextErrors.rightsConfirmed = "Please confirm you own the snippet and any samples in it.";
+    }
+
+    if (!result.success || Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
       return;
     }
 
@@ -133,22 +185,16 @@ export function ReleaseForm() {
     setSaving(true);
 
     try {
-      const created = await api<Release>("/releases", {
-        method: "POST",
-        body: JSON.stringify(result.data),
+      await saveRelease(api, upload, progress.current, id, result.data, {
+        cover: coverFile,
+        snippet: snippetFile,
+        video: videoFile,
       });
-
-      if (coverFile) {
-        await upload<Release>(`/releases/${created.id}/cover`, coverFile);
-      }
-      if (snippetFile) {
-        await upload<Release>(`/releases/${created.id}/snippet`, snippetFile);
-      }
-
-      await queryClient.invalidateQueries({ queryKey: ["releases", userId] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", userId] });
-      void navigate("/app/releases");
+      await refreshRelease();
+      if (onSaved) onSaved();
+      else void navigate("/app/releases");
     } catch (caught) {
+      if (progress.current.id) void refreshRelease();
       setFormError(
         caught instanceof ApiError ? caught.message : "Something went wrong. Please try again.",
       );
@@ -185,7 +231,12 @@ export function ReleaseForm() {
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Release type" required error={errors.type}>
-              <select name="type" aria-label="Release type" defaultValue="" className={inputClass}>
+              <select
+                name="type"
+                aria-label="Release type"
+                defaultValue={release?.type ?? ""}
+                className={inputClass}
+              >
                 <option value="" disabled>
                   Select release type
                 </option>
@@ -202,6 +253,7 @@ export function ReleaseForm() {
                 type="date"
                 name="releaseDate"
                 aria-label="Release date"
+                defaultValue={release?.releaseDate ?? ""}
                 className={inputClass}
               />
             </Field>
@@ -210,6 +262,7 @@ export function ReleaseForm() {
               name="genre"
               label="Genre"
               search={matchGenres}
+              defaultValue={release?.genre ?? ""}
               emptyText="No genre found. Try Other."
               error={errors.genre}
             />
@@ -219,6 +272,7 @@ export function ReleaseForm() {
             <input
               type="checkbox"
               name="explicit"
+              defaultChecked={release?.explicit ?? false}
               className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded accent-black"
             />
             <span>
@@ -230,41 +284,47 @@ export function ReleaseForm() {
 
         <section className="space-y-6">
           <div>
-            <p className="mb-2.5 text-sm font-semibold text-body">Cover artwork</p>
-            <label
-              htmlFor={coverInputId}
-              className={`flex min-h-[168px] cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed bg-white px-6 py-6 text-center transition-colors hover:bg-panel/40 ${
-                errors.cover ? "border-danger" : "border-outline/60"
-              }`}
-            >
-              <input
-                id={coverInputId}
-                type="file"
-                accept="image/jpeg,image/png"
-                className="sr-only"
-                onChange={(event) => {
-                  void onCoverChange(event.target.files?.[0] ?? null);
-                  event.target.value = "";
-                }}
-              />
-              {coverPreview ? (
-                <div className="flex flex-col items-center gap-2">
-                  <img
-                    src={coverPreview}
-                    alt="Cover art preview"
-                    className="h-24 w-24 rounded-xl object-cover"
-                  />
-                  <span className="text-xs font-medium text-subtle">Click to replace cover art</span>
-                </div>
-              ) : (
-                <>
-                  <ImagePlus size={28} strokeWidth={1.6} aria-hidden="true" className="text-body" />
-                  <p className="mt-3 text-sm font-semibold text-body">Upload cover art</p>
-                  <p className="mt-1 text-xs text-subtle">JPG or PNG · Max 5 MB</p>
-                  <p className="text-xs text-subtle">1000 × 1000 to 8000 × 8000 px</p>
-                </>
-              )}
-            </label>
+            <p className="mb-2.5 text-sm font-semibold text-body">
+              Cover artwork <span className="text-danger">*</span>
+            </p>
+            <input
+              id={coverInputId}
+              type="file"
+              accept="image/jpeg,image/png"
+              className="sr-only"
+              onChange={(event) => {
+                void onCoverChange(event.target.files?.[0] ?? null);
+                event.target.value = "";
+              }}
+            />
+            {coverPreview ? (
+              <div className="flex flex-wrap items-center gap-4">
+                <img
+                  src={coverPreview}
+                  alt="Cover art preview"
+                  className="h-28 w-28 shrink-0 rounded-2xl border border-hairline object-cover sm:h-32 sm:w-32"
+                />
+                <label
+                  htmlFor={coverInputId}
+                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-hairline bg-white px-5 text-sm font-medium text-body transition-colors hover:bg-panel"
+                >
+                  <Upload size={15} strokeWidth={1.75} aria-hidden="true" />
+                  Replace artwork
+                </label>
+              </div>
+            ) : (
+              <label
+                htmlFor={coverInputId}
+                className={`flex min-h-[168px] cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed bg-white px-6 py-6 text-center transition-colors hover:bg-panel/40 ${
+                  errors.cover ? "border-danger" : "border-outline/60"
+                }`}
+              >
+                <ImagePlus size={28} strokeWidth={1.6} aria-hidden="true" className="text-body" />
+                <p className="mt-3 text-sm font-semibold text-body">Upload cover art</p>
+                <p className="mt-1 text-xs text-subtle">JPG or PNG · Max 5 MB</p>
+                <p className="text-xs text-subtle">1000 × 1000 to 8000 × 8000 px</p>
+              </label>
+            )}
             {errors.cover && (
               <p role="alert" className="mt-1.5 text-xs text-danger">
                 {errors.cover}
@@ -273,50 +333,104 @@ export function ReleaseForm() {
           </div>
 
           <div>
-            <p className="mb-2.5 text-sm font-semibold text-body">Audio snippet</p>
-            <label
-              htmlFor={snippetInputId}
-              className={`flex min-h-[144px] cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed bg-white px-6 py-6 text-center transition-colors hover:bg-panel/40 ${
-                errors.snippet ? "border-danger" : "border-outline/60"
-              }`}
-            >
-              <input
-                id={snippetInputId}
-                type="file"
-                accept="audio/mpeg,audio/wav,audio/mp4,.mp3,.wav,.m4a"
-                className="sr-only"
-                onChange={(event) => {
-                  onSnippetChange(event.target.files?.[0] ?? null);
-                  event.target.value = "";
-                }}
-              />
-              {snippetFile ? (
-                <div className="flex w-full flex-col items-center gap-2">
-                  <p className="max-w-full truncate text-sm font-medium text-body">
-                    {snippetFile.name}
+            <p className="mb-2.5 text-sm font-semibold text-body">
+              Audio snippet <span className="text-danger">*</span>
+            </p>
+            <input
+              id={snippetInputId}
+              type="file"
+              accept="audio/mpeg,audio/wav,audio/mp4,.mp3,.wav,.m4a"
+              className="sr-only"
+              onChange={(event) => {
+                onSnippetChange(event.target.files?.[0] ?? null);
+                event.target.value = "";
+              }}
+            />
+            {snippetPreview ? (
+              <div className="space-y-3 rounded-2xl bg-panel p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="min-w-0 truncate text-sm font-medium text-body">
+                    {snippetFile ? snippetFile.name : "Current audio snippet"}
                   </p>
-                  {snippetPreview && (
-                    <audio
-                      src={snippetPreview}
-                      controls
-                      onClick={(event) => event.stopPropagation()}
-                      className="h-9 w-full max-w-xs"
-                    />
-                  )}
-                  <span className="text-xs text-subtle">Click to replace snippet</span>
+                  <label
+                    htmlFor={snippetInputId}
+                    className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-hairline bg-white px-3.5 text-xs font-medium text-body transition-colors hover:bg-white/80"
+                  >
+                    <Upload size={13} strokeWidth={1.75} aria-hidden="true" />
+                    Replace
+                  </label>
                 </div>
-              ) : (
-                <>
-                  <Music size={26} strokeWidth={1.6} aria-hidden="true" className="text-body" />
-                  <p className="mt-3 text-sm font-semibold text-body">Upload audio snippet</p>
-                  <p className="mt-1 text-xs text-subtle">MP3, WAV or M4A · Max 10 MB</p>
-                  <p className="text-xs text-subtle">15 – 30 seconds</p>
-                </>
-              )}
-            </label>
+                <audio src={snippetPreview} controls className="h-9 w-full" />
+              </div>
+            ) : (
+              <label
+                htmlFor={snippetInputId}
+                className={`flex min-h-[144px] cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed bg-white px-6 py-6 text-center transition-colors hover:bg-panel/40 ${
+                  errors.snippet ? "border-danger" : "border-outline/60"
+                }`}
+              >
+                <Music size={26} strokeWidth={1.6} aria-hidden="true" className="text-body" />
+                <p className="mt-3 text-sm font-semibold text-body">Upload audio snippet</p>
+                <p className="mt-1 text-xs text-subtle">MP3, WAV or M4A · Max {snippetLimitMB} MB</p>
+                <p className="text-xs text-subtle">
+                  {UPLOAD_LIMITS.snippetMinSeconds} – {UPLOAD_LIMITS.snippetMaxSeconds} seconds
+                </p>
+              </label>
+            )}
             {errors.snippet && (
               <p role="alert" className="mt-1.5 text-xs text-danger">
                 {errors.snippet}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <p className="mb-2.5 text-sm font-semibold text-body">
+              Video snippet <span className="font-normal text-subtle">(optional)</span>
+            </p>
+            <input
+              id={videoInputId}
+              type="file"
+              accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
+              className="sr-only"
+              onChange={(event) => {
+                onVideoChange(event.target.files?.[0] ?? null);
+                event.target.value = "";
+              }}
+            />
+            {videoPreview ? (
+              <div className="flex flex-wrap items-center gap-4">
+                <video
+                  src={videoPreview}
+                  controls
+                  className="max-h-36 w-full max-w-[220px] rounded-2xl bg-black"
+                />
+                <label
+                  htmlFor={videoInputId}
+                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-hairline bg-white px-5 text-sm font-medium text-body transition-colors hover:bg-panel"
+                >
+                  <Upload size={15} strokeWidth={1.75} aria-hidden="true" />
+                  Replace video
+                </label>
+              </div>
+            ) : (
+              <label
+                htmlFor={videoInputId}
+                className={`flex min-h-[144px] cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed bg-white px-6 py-6 text-center transition-colors hover:bg-panel/40 ${
+                  errors.video ? "border-danger" : "border-outline/60"
+                }`}
+              >
+                <Video size={26} strokeWidth={1.6} aria-hidden="true" className="text-body" />
+                <p className="mt-3 text-sm font-semibold text-body">Upload video snippet</p>
+                <p className="mt-1 text-xs text-subtle">MP4, MOV or WebM · Max {videoLimitMB} MB</p>
+                <p className="text-xs text-subtle">
+                  {UPLOAD_LIMITS.snippetMinSeconds} – {UPLOAD_LIMITS.snippetMaxSeconds} seconds
+                </p>
+              </label>
+            )}
+            {errors.video && (
+              <p role="alert" className="mt-1.5 text-xs text-danger">
+                {errors.video}
               </p>
             )}
           </div>
@@ -356,17 +470,24 @@ export function ReleaseForm() {
                 {label}
               </label>
               <div className="relative">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2">
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2">
                   <PlatformIcon platform={key} />
                 </span>
                 <input
                   id={`release-${key}`}
                   name={key}
                   type="url"
+                  defaultValue={release?.links[key] ?? ""}
                   placeholder={label}
-                  className={`${inputClass} pl-11 ${
-                    errors[`links.${key}`] ? "border-danger" : ""
+                  className={`w-full rounded-full border bg-white py-3 pl-12 pr-11 text-sm text-body outline-none transition-colors placeholder:text-body/80 focus:border-black ${
+                    errors[`links.${key}`] ? "border-danger" : "border-hairline"
                   }`}
+                />
+                <Link2
+                  size={16}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-body/75"
                 />
               </div>
               {errors[`links.${key}`] && (
@@ -383,19 +504,35 @@ export function ReleaseForm() {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-end gap-4 pb-4">
-        <Link
-          to="/app/releases"
-          className="rounded-full border border-hairline px-7 py-2.5 text-sm font-medium text-body transition-colors hover:bg-panel"
-        >
-          Cancel
-        </Link>
+      <div className="flex flex-col-reverse gap-3 pb-4 sm:flex-row sm:items-center sm:justify-end sm:gap-4">
+        {onCancel ? (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="w-full cursor-pointer rounded-full border border-hairline px-7 py-2.5 text-center text-sm font-medium text-body transition-colors hover:bg-panel sm:w-auto"
+          >
+            Cancel
+          </button>
+        ) : (
+          <Link
+            to="/app/releases"
+            className="w-full rounded-full border border-hairline px-7 py-2.5 text-center text-sm font-medium text-body transition-colors hover:bg-panel sm:w-auto"
+          >
+            Cancel
+          </Link>
+        )}
         <button
           type="submit"
           disabled={saving}
-          className="cursor-pointer rounded-full bg-black px-8 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#262626] disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full cursor-pointer rounded-full bg-black px-8 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#262626] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
-          {saving ? "Adding..." : "Add release"}
+          {saving
+            ? isEditing
+              ? "Saving..."
+              : "Adding..."
+            : isEditing
+              ? "Save changes"
+              : "Add release"}
         </button>
       </div>
     </form>

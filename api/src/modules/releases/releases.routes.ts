@@ -12,6 +12,7 @@ import {
   update,
   uploadCover,
   uploadSnippet,
+  uploadVideoSnippet,
 } from "./releases.controller";
 
 export const releasesRouter = Router();
@@ -32,4 +33,9 @@ releasesRouter.put(
   "/:id/snippet",
   express.raw({ type: () => true, limit: UPLOAD_LIMITS.snippetBytes }),
   uploadSnippet,
+);
+releasesRouter.put(
+  "/:id/video",
+  express.raw({ type: () => true, limit: UPLOAD_LIMITS.videoSnippetBytes }),
+  uploadVideoSnippet,
 );

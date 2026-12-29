@@ -4,7 +4,7 @@ import type { CreateRelease, UpdateRelease } from "@indie/shared";
 import { definedOnly } from "../../definedOnly";
 import { AppError, logError } from "../../errors";
 import { FILE_URL_SECONDS, storage } from "../../storage";
-import { inspectCover, inspectSnippet } from "./release-files";
+import { inspectCover, inspectSnippet, inspectVideoSnippet } from "./release-files";
 import {
   countCampaigns,
   countReleases,
@@ -31,6 +31,9 @@ export function toView(release: Release) {
     links: release.links,
     coverUrl: release.coverKey ? storage.signedUrl(release.coverKey, FILE_URL_SECONDS) : null,
     snippetUrl: release.snippetKey ? storage.signedUrl(release.snippetKey, FILE_URL_SECONDS) : null,
+    videoSnippetUrl: release.videoSnippetKey
+      ? storage.signedUrl(release.videoSnippetKey, FILE_URL_SECONDS)
+      : null,
     snippetRightsConfirmed: release.snippetRightsConfirmedAt != null,
     status: release.status,
     createdAt: release.createdAt,
@@ -120,27 +123,35 @@ export async function deleteMyRelease(artist: Artist, id: string): Promise<void>
   await deleteRelease(artist.id, id);
   forget(release.coverKey);
   forget(release.snippetKey);
+  forget(release.videoSnippetKey);
 }
 
 async function replaceFile(
   artist: Artist,
   release: Release,
-  kind: "cover" | "snippet",
+  kind: "cover" | "snippet" | "video",
   ext: string,
   data: Buffer,
 ): Promise<ReleaseView> {
   const key = `${artist.id}/${kind}/${randomUUID()}.${ext}`;
-  const previous = kind === "cover" ? release.coverKey : release.snippetKey;
+  const previous =
+    kind === "cover"
+      ? release.coverKey
+      : kind === "snippet"
+        ? release.snippetKey
+        : release.videoSnippetKey;
 
   await storage.put(key, data);
 
   let updated: Release | undefined;
   try {
-    updated = await updateRelease(
-      artist.id,
-      release.id,
-      kind === "cover" ? { coverKey: key } : { snippetKey: key },
-    );
+    const field =
+      kind === "cover"
+        ? { coverKey: key }
+        : kind === "snippet"
+          ? { snippetKey: key }
+          : { videoSnippetKey: key };
+    updated = await updateRelease(artist.id, release.id, field);
   } catch (error) {
     forget(key);
     throw error;
@@ -173,4 +184,18 @@ export async function uploadSnippet(
   const data = asBuffer(body);
   const { ext } = await inspectSnippet(data);
   return replaceFile(artist, release, "snippet", ext, data);
+}
+
+export async function uploadVideoSnippet(
+  artist: Artist,
+  id: string,
+  body: unknown,
+): Promise<ReleaseView> {
+  const release = await requireRelease(artist, id);
+  if (!release.snippetRightsConfirmedAt) {
+    throw new AppError(409, "Please confirm you own the snippet first.");
+  }
+  const data = asBuffer(body);
+  const { ext } = await inspectVideoSnippet(data);
+  return replaceFile(artist, release, "video", ext, data);
 }

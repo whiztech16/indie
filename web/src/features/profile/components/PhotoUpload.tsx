@@ -9,7 +9,9 @@ async function checkPhoto(file: File): Promise<string> {
   if (!["image/jpeg", "image/png"].includes(file.type)) return "Please choose a JPG or PNG image.";
   if (file.size > PHOTO_LIMITS.bytes) return "That image is too large. The limit is 5 MB.";
   try {
-    const { width, height } = await createImageBitmap(file);
+    const bitmap = await createImageBitmap(file);
+    const { width, height } = bitmap;
+    bitmap.close();
     const min = PHOTO_LIMITS.minPixels;
     if (width < min || height < min) return `Your photo must be at least ${min} by ${min} pixels.`;
   } catch {

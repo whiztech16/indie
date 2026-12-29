@@ -12,3 +12,18 @@ export function issuesToErrors(
   }
   return errors;
 }
+export function withScheme(url: string): string {
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  return /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+export function safeHref(value?: string): string | null {
+  if (!value || !/^https?:\/\//i.test(value)) return null;
+  try {
+    const url = new URL(value);
+    return url.username || url.password ? null : url.href;
+  } catch {
+    return null;
+  }
+}

@@ -2,7 +2,7 @@ import { musicStepSchema, type MusicStep as MusicValues } from "@indie/shared";
 import { useRef, useState, type SubmitEvent } from "react";
 import { matchGenres } from "../../../lib/genres";
 import { matchLanguages } from "../../../lib/languages";
-import { issuesToErrors } from "../../../lib/forms";
+import { issuesToErrors, withScheme } from "../../../lib/forms";
 import { AuthButton } from "../../auth/components/AuthButton";
 import { AuthField } from "../../auth/components/AuthFields";
 import { AuthHeading } from "../../auth/components/AuthHeading";
@@ -17,12 +17,6 @@ const LINKS = [
   { key: "audiomack", label: "Audiomack link" },
   { key: "soundcloud", label: "SoundCloud link" },
 ] as const;
-
-function withScheme(url: string): string {
-  const trimmed = url.trim();
-  if (!trimmed) return "";
-  return /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
-}
 
 type Props = { defaults?: Partial<MusicValues>; onNext: (values: MusicValues) => void };
 

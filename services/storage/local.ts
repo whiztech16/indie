@@ -4,7 +4,7 @@ import path from "node:path";
 import type { FileStorage } from "./types";
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const KEY_PATTERN = new RegExp(`^${UUID}/(cover|snippet|clip|photo)/${UUID}\\.(jpg|png|mp3|wav|m4a|mp4)$`);
+const KEY_PATTERN = new RegExp(`^${UUID}/(cover|snippet|clip|photo|video)/${UUID}\\.(jpg|png|mp3|wav|m4a|mp4|mov|webm)$`);
 const SIG_PATTERN = /^[0-9a-f]{64}$/i;
 
 export type LocalStorageConfig = {

@@ -59,7 +59,7 @@ All release endpoints require auth and completed onboarding. Max 10 releases per
 | `PATCH` | `/api/v1/releases/:id` | Partial update of release fields |
 | `DELETE` | `/api/v1/releases/:id` | Deletes a release (`204`); returns `409` if it has campaigns |
 | `PUT` | `/api/v1/releases/:id/cover` | Raw binary upload (`JPG`/`PNG`, 1000×1000 to 8000×8000 px, max 5 MB) |
-| `PUT` | `/api/v1/releases/:id/snippet` | Raw binary upload (`MP3`/`WAV`/`M4A`, 15–30s ±0.5s, max 10 MB; requires `rightsConfirmed: true` first) |
+| `PUT` | `/api/v1/releases/:id/snippet` | Raw binary upload (`MP3`/`WAV`/`M4A`, 15–70s ±0.5s, max 20 MB; requires `rightsConfirmed: true` first) |
 
 ### Files
 
