@@ -29,11 +29,16 @@ export async function updateRelease(
   artistId: string,
   id: string,
   changes: Partial<NewRelease>,
+  expected?: { field: "coverKey" | "snippetKey" | "videoSnippetKey"; value: string | null },
 ): Promise<Release | undefined> {
   const [row] = await db
     .update(releases)
     .set(changes)
-    .where(and(eq(releases.id, id), eq(releases.artistId, artistId)))
+    .where(and(
+      eq(releases.id, id),
+      eq(releases.artistId, artistId),
+      expected ? sql`${releases[expected.field]} is not distinct from ${expected.value}` : undefined,
+    ))
     .returning();
   return row;
 }

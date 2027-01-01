@@ -1,24 +1,9 @@
 import { useAuth } from "@clerk/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useApi, useUpload } from "../../lib/api";
-
-export type Profile = {
-  photoUrl: string | null;
-  stageName: string;
-  city: string | null;
-  country: string | null;
-};
-
-export function useProfile() {
-  const api = useApi();
-  const { userId } = useAuth();
-
-  return useQuery({
-    queryKey: ["profile", userId],
-    queryFn: () => api<Profile>("/artists/me"),
-    staleTime: 5 * 60_000,
-  });
-}
+import type { ArtistAccountProfile as Profile } from "../settings/hooks";
+export type { Profile };
+export { useArtistAccount as useProfile } from "../settings/hooks";
 
 export function useUploadPhoto() {
   const upload = useUpload();
@@ -27,7 +12,7 @@ export function useUploadPhoto() {
 
   return useMutation({
     mutationFn: (file: File) => upload<Profile>("/artists/me/photo", file),
-    onSuccess: (profile) => queryClient.setQueryData(["profile", userId], profile),
+    onSuccess: (profile) => queryClient.setQueryData(["artist", userId], profile),
   });
 }
 
@@ -38,6 +23,6 @@ export function useRemovePhoto() {
 
   return useMutation({
     mutationFn: () => api<Profile>("/artists/me/photo", { method: "DELETE" }),
-    onSuccess: (profile) => queryClient.setQueryData(["profile", userId], profile),
+    onSuccess: (profile) => queryClient.setQueryData(["artist", userId], profile),
   });
 }

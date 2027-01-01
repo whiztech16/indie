@@ -1,3 +1,5 @@
+import { uploadHandler } from "../files/uploads";
+import { requireOnboarded } from "../../middleware/require-onboarded";
 import { PHOTO_LIMITS, profileUpdateSchema } from "@indie/shared";
 import express, { Router } from "express";
 import { requireAuth } from "../../middleware/require-auth";
@@ -9,6 +11,8 @@ export const artistsRouter = Router();
 
 artistsRouter.use(requireAuth);
 
+artistsRouter.post("/me/photo/upload-url", writeRateLimit, requireOnboarded, uploadHandler("photo", "sign"));
+artistsRouter.post("/me/photo/complete-upload", writeRateLimit, requireOnboarded, uploadHandler("photo", "complete"));
 artistsRouter.get("/me", getMe);
 artistsRouter.patch("/me", writeRateLimit, validateBody(profileUpdateSchema), updateMe);
 artistsRouter.put(

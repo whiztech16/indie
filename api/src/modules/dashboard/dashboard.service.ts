@@ -1,14 +1,6 @@
 import type { Artist } from "@indie/db";
 import { FILE_URL_SECONDS, storage } from "../../storage";
-import { countReleases } from "../releases/releases.repository";
-import {
-  countCampaigns,
-  countReplies,
-  countSentPitches,
-  countWins,
-  getFunnel,
-  listCampaignRows,
-} from "./dashboard.repository";
+import { dashboardSummary, listCampaignRows } from "./dashboard.repository";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RANGES = [7, 30, 90];
@@ -30,36 +22,16 @@ export async function getDashboard(artist: Artist, days: number) {
   const from = new Date(now.getTime() - days * DAY_MS);
   const previousFrom = new Date(from.getTime() - days * DAY_MS);
 
-  const [
-    totalCampaigns,
-    activeCampaigns,
-    sent,
-    sentBefore,
-    replies,
-    repliesBefore,
-    winCount,
-    winsBefore,
-    funnel,
-    rows,
-    releaseCount,
-  ] = await Promise.all([
-    countCampaigns(artist.id, false),
-    countCampaigns(artist.id, true),
-    countSentPitches(artist.id, from, now),
-    countSentPitches(artist.id, previousFrom, from),
-    countReplies(artist.id, from, now),
-    countReplies(artist.id, previousFrom, from),
-    countWins(artist.id, from, now),
-    countWins(artist.id, previousFrom, from),
-    getFunnel(artist.id),
-    listCampaignRows(artist.id, 5),
-    countReleases(artist.id),
-  ]);
+  const {
+    totalCampaigns, activeCampaigns, hasReleases, sent, sentBefore, replies, repliesBefore,
+    winCount, winsBefore, researched, approved, sentTargets, replied, won,
+  } = await dashboardSummary(artist.id, previousFrom, from, now);
+  const rows = totalCampaigns ? await listCampaignRows(artist.id, 5) : [];
 
   return {
     rangeDays: days,
     artist: { stageName: artist.stageName },
-    hasReleases: releaseCount > 0,
+    hasReleases,
     totalCampaigns,
     metrics: { activeCampaigns, outreachSent: sent, replies, wins: winCount },
     trends: {
@@ -67,17 +39,17 @@ export async function getDashboard(artist: Artist, days: number) {
       replies: trend(replies, repliesBefore),
       wins: trend(winCount, winsBefore),
     },
-    funnel,
-    campaigns: rows.map((row) => ({
+    funnel: { researched, approved, sent: sentTargets, replied, won },
+    campaigns: await Promise.all(rows.map(async (row) => ({
       id: row.id,
       name: row.name,
       releaseTitle: row.releaseTitle,
       // Cover URLs are signed per request and expire after FILE_URL_SECONDS
-      coverUrl: row.coverKey ? storage.signedUrl(row.coverKey, FILE_URL_SECONDS) : null,
+      coverUrl: row.coverKey ? await storage.signedUrl(row.coverKey, FILE_URL_SECONDS) : null,
       status: row.status,
       contacted: row.contacted,
       total: row.total,
       percent: row.total > 0 ? Math.round((row.contacted / row.total) * 100) : 0,
-    })),
+    }))),
   };
 }

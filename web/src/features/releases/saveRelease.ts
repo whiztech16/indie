@@ -1,3 +1,4 @@
+import type { Release } from "./hooks";
 import type { CreateRelease } from "@indie/shared";
 import type { useApi, useUpload } from "../../lib/api";
 
@@ -10,15 +11,18 @@ export async function saveRelease(
   id: string | undefined,
   data: CreateRelease,
   media: Record<"cover" | "snippet" | "video", File | null>,
+  removeVideo = false,
 ) {
-  const saved = await api<{ id: string }>(id ? `/releases/${id}` : "/releases", {
+  const saved = await api<Release>(id ? `/releases/${id}` : "/releases", {
     method: id ? "PATCH" : "POST",
-    body: JSON.stringify(data),
+    body: JSON.stringify(id && removeVideo && !media.video ? { ...data, removeVideo: true } : data),
   });
   progress.id = saved.id;
+  let latest = saved;
   for (const [kind, file] of Object.entries(media)) {
     if (!file || progress.uploaded.get(kind) === file) continue;
-    await upload(`/releases/${saved.id}/${kind}`, file);
+    latest = await upload<Release>(`/releases/${saved.id}/${kind}`, file);
     progress.uploaded.set(kind, file);
   }
+  return latest;
 }

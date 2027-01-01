@@ -6,9 +6,9 @@ export function DashboardSkeleton() {
       <div className="space-y-3">
         <div className={`${block} h-10 w-80 max-w-full`} />
         <div className={`${block} h-6 w-64 max-w-full`} />
-        <div className="flex gap-3 pt-2">
-          <div className={`${block} h-11 w-40 md:h-12 2xl:h-[62px] 2xl:w-[256px]`} />
-          <div className={`${block} h-11 w-44 md:h-12 2xl:h-[62px] 2xl:w-[256px]`} />
+        <div className="grid gap-3 pt-2 min-[360px]:grid-cols-2 sm:flex">
+          <div className={`${block} h-11 sm:w-40 md:h-12 2xl:h-[62px] 2xl:w-[256px]`} />
+          <div className={`${block} h-11 sm:w-44 md:h-12 2xl:h-[62px] 2xl:w-[256px]`} />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4 2xl:gap-[18px]">

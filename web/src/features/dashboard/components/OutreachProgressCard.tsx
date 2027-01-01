@@ -26,7 +26,7 @@ export function OutreachProgressCard({ data }: { data: DashboardData }) {
       className="flex min-h-[320px] flex-col rounded-xl border border-hairline bg-white p-5 md:rounded-2xl md:p-6 2xl:min-h-[378px] 2xl:rounded-[20px]"
       aria-labelledby="outreach-heading"
     >
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 md:gap-4">
         <h2
           id="outreach-heading"
           className="text-lg font-semibold leading-7 tracking-[-0.5px] text-body md:text-xl 2xl:text-2xl 2xl:leading-8"
@@ -65,30 +65,31 @@ export function OutreachProgressCard({ data }: { data: DashboardData }) {
       ) : (
         <>
           <div className="mt-6 flex gap-3" role="img" aria-label={`Outreach funnel. ${summary}`}>
-            <div className="flex h-[200px] flex-col justify-between text-xs text-subtle" aria-hidden="true">
+            <div className="hidden h-[200px] flex-col justify-between text-xs text-subtle sm:flex" aria-hidden="true">
               {TICKS.map((tick) => (
                 <span key={tick}>{tick}</span>
               ))}
             </div>
-            <div className="grid flex-1 grid-cols-5 gap-2 md:gap-3">
+            <div className="grid flex-1 gap-4 sm:grid-cols-5 sm:gap-2 md:gap-3">
               {STAGES.map((stage, index) => {
                 const value = funnel[stage.key];
                 const percent = Math.round((value / total) * 100);
                 return (
-                  <div key={stage.key} className="flex flex-col items-center">
-                    <div className="flex h-[200px] w-full items-end rounded-lg bg-panel/60">
+                  <div key={stage.key} className="grid grid-cols-[1fr_auto] items-center sm:flex sm:flex-col">
+                    <div className="col-span-full row-start-2 mt-1 flex h-3 w-full items-end rounded-lg bg-panel/60 sm:mt-0 sm:h-[200px]">
                       <div
-                        className="w-full rounded-lg bg-lemon"
+                        className="h-full w-[var(--bar)] rounded-lg bg-lemon sm:h-[var(--bar)] sm:w-full"
                         style={{
-                          height: `${percent}%`,
+                          "--bar": `${percent}%`,
+                          minWidth: value > 0 ? 4 : 0,
                           minHeight: value > 0 ? 4 : 0,
                           opacity: SHADES[index],
-                        }}
+                        } as React.CSSProperties}
                         title={`${stage.label}: ${value} of ${total} researched targets`}
                       />
                     </div>
-                    <p className="mt-2 text-sm font-medium">{percent}%</p>
-                    <p className="text-xs text-subtle">{stage.label}</p>
+                    <p className="text-sm font-medium sm:mt-2">{percent}%</p>
+                    <p className="text-xs text-subtle max-sm:order-first">{stage.label}</p>
                   </div>
                 );
               })}

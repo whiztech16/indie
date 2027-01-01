@@ -1,14 +1,6 @@
-import type { RequestHandler } from "express";
+import { pool } from "@indie/db";
+import { env } from "../env";
+import { createLogger, profilePool } from "../performance";
 
-// Log full endpoint path without query strings, headers, bodies, or stacks
-export const requestLogger: RequestHandler = (req, res, next) => {
-  const start = performance.now();
-  const path = (req.originalUrl || req.path).split("?")[0];
-
-  res.on("finish", () => {
-    const durationMs = Math.round(performance.now() - start);
-    console.log(`${req.method} ${path} ${res.statusCode} ${durationMs}ms`);
-  });
-
-  next();
-};
+if (env.PERFORMANCE_LOGGING) profilePool(pool);
+export const requestLogger = createLogger(env.PERFORMANCE_LOGGING, env.SLOW_REQUEST_MS, env.SLOW_QUERY_MS);

@@ -1,3 +1,4 @@
+import { listedRelease, removeCachedRelease } from "../../lib/query-cache";
 import { useAuth } from "@clerk/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, useApi } from "../../lib/api";
@@ -42,14 +43,17 @@ function releasePath(id?: string) {
   return "/releases/" + id;
 }
 
-export function useRelease(id: string | undefined) {
+export function useRelease(id: string | undefined, deleting = false) {
   const api = useApi();
   const { userId } = useAuth();
 
+  const cached = listedRelease(useQueryClient(), userId, id);
   return useQuery({
+    initialData: cached?.item,
+    initialDataUpdatedAt: cached?.updatedAt,
     queryKey: ["release", userId, id],
     queryFn: () => api<Release>(releasePath(id)),
-    enabled: Boolean(id),
+    enabled: Boolean(userId && id) && !deleting,
     staleTime: 60_000,
   });
 }
@@ -60,11 +64,23 @@ export function useDeleteRelease() {
   const { userId } = useAuth();
 
   return useMutation({
-    mutationFn: (id: string) => api<void>(releasePath(id), { method: "DELETE" }),
+    mutationFn: async (id: string) => {
+      const path = releasePath(id);
+      try {
+        await api<void>(path, { method: "DELETE" });
+      } catch (error) {
+        if (error instanceof ApiError) throw error;
+        // A timeout can arrive after the server committed. Never repeat the write.
+        try {
+          await api<Release>(path);
+        } catch (check) {
+          if (check instanceof ApiError && check.status === 404) return;
+        }
+        throw new ApiError(0, "Deletion could not be confirmed. Refresh the list before retrying.");
+      }
+    },
     onSuccess: (_data, id) => {
-      queryClient.removeQueries({ queryKey: ["release", userId, id] });
-      void queryClient.invalidateQueries({ queryKey: ["releases", userId] });
-      void queryClient.invalidateQueries({ queryKey: ["dashboard", userId] });
+      if (userId) removeCachedRelease(queryClient, userId, id);
     },
   });
 }

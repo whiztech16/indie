@@ -36,7 +36,7 @@ function TrendChip({ value }: { value: number }) {
 function MetricCard({ label, icon: Icon, value, trend, empty }: CardProps) {
   return (
     <div className="flex min-h-[140px] flex-col justify-between rounded-xl border border-hairline bg-white p-4 md:min-h-[156px] md:rounded-2xl md:p-5 2xl:min-h-[170px] 2xl:rounded-[20px] 2xl:p-6">
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-1">
         <span
           className={`flex h-10 w-10 items-center justify-center rounded-xl 2xl:h-[46px] 2xl:w-[46px] ${
             empty ? "bg-panel text-body" : "bg-lemon-soft text-lemon-dark"
@@ -47,10 +47,10 @@ function MetricCard({ label, icon: Icon, value, trend, empty }: CardProps) {
         {!empty && trend !== null && trend !== 0 && <TrendChip value={trend} />}
       </div>
       <div className="mt-3">
-        <p className="text-sm font-normal leading-5 text-subtle 2xl:text-base 2xl:leading-6">
+        <p className="max-sm:min-h-10 text-sm font-normal leading-5 text-subtle 2xl:text-base 2xl:leading-6">
           {label}
         </p>
-        <p className="mt-1 text-[28px] font-semibold leading-9 text-body 2xl:mt-2 2xl:text-[32px] 2xl:leading-10">
+        <p className="mt-1 [overflow-wrap:anywhere] text-[28px] font-semibold leading-9 text-body 2xl:mt-2 2xl:text-[32px] 2xl:leading-10">
           {empty ? <span aria-label="No data yet">—</span> : value}
         </p>
       </div>
@@ -70,7 +70,7 @@ export function MetricCards({ data, days, onDaysChange }: Props) {
 
   return (
     <section aria-labelledby="overview-heading">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 md:gap-4">
         <h2
           id="overview-heading"
           className="text-lg font-semibold leading-7 tracking-[-0.5px] text-body md:text-xl 2xl:text-2xl 2xl:leading-8"

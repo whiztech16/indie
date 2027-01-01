@@ -1,158 +1,76 @@
-import {
-  and,
-  campaigns,
-  db,
-  desc,
-  eq,
-  gte,
-  inArray,
-  isNotNull,
-  lt,
-  pitches,
-  releases,
-  sql,
-  targetEvents,
-  targets,
-  wins,
-} from "@indie/db";
+import { and, campaigns, db, desc, eq, pitches, releases, sql, targetEvents, targets, wins } from "@indie/db";
 
-// Draft and completed campaigns are excluded from the active count
-const ACTIVE_STATUSES = ["researching", "drafting", "active"] as const;
-const count = sql<number>`count(*)::int`;
-
-export type Funnel = {
+type Summary = {
+  totalCampaigns: number;
+  activeCampaigns: number;
+  hasReleases: boolean;
+  sent: number;
+  sentBefore: number;
+  replies: number;
+  repliesBefore: number;
+  winCount: number;
+  winsBefore: number;
   researched: number;
   approved: number;
-  sent: number;
+  sentTargets: number;
   replied: number;
   won: number;
 };
 
-export async function countCampaigns(artistId: string, activeOnly: boolean): Promise<number> {
-  const [row] = await db
-    .select({ count })
-    .from(campaigns)
-    .where(
-      activeOnly
-        ? and(eq(campaigns.artistId, artistId), inArray(campaigns.status, [...ACTIVE_STATUSES]))
-        : eq(campaigns.artistId, artistId),
-    );
-  return row?.count ?? 0;
+// Aggregate each source separately so multiple events for one target cannot multiply pitch or win counts.
+export async function dashboardSummary(artistId: string, previous: Date, from: Date, to: Date) {
+  const start = previous.toISOString();
+  const split = from.toISOString();
+  const end = to.toISOString();
+  const { rows } = await db.execute<Summary>(sql`
+    with owned as (
+      select id, status from ${campaigns} where artist_id = ${artistId}
+    ), audience as (
+      select t.id from ${targets} t join owned c on c.id = t.campaign_id
+    ), outreach as (
+      select count(*) filter (where sent_at >= ${split} and sent_at < ${end})::int as sent,
+             count(*) filter (where sent_at >= ${start} and sent_at < ${split})::int as "sentBefore",
+             count(distinct target_id) filter (where status in ('approved', 'sent'))::int as approved,
+             count(distinct target_id) filter (where sent_at is not null)::int as "sentTargets"
+      from ${pitches} p join audience a on a.id = p.target_id
+    ), responses as (
+      select count(*) filter (where created_at >= ${split} and created_at < ${end})::int as replies,
+             count(*) filter (where created_at >= ${start} and created_at < ${split})::int as "repliesBefore",
+             count(distinct target_id)::int as replied
+      from ${targetEvents} e join audience a on a.id = e.target_id where e.type = 'reply'
+    ), outcomes as (
+      select count(*) filter (where occurred_at >= ${split} and occurred_at < ${end})::int as "winCount",
+             count(*) filter (where occurred_at >= ${start} and occurred_at < ${split})::int as "winsBefore",
+             count(distinct target_id)::int as won
+      from ${wins} w join owned c on c.id = w.campaign_id
+    )
+    select exists(select 1 from ${releases} where artist_id = ${artistId}) as "hasReleases",
+           (select count(*)::int from owned) as "totalCampaigns",
+           (select count(*)::int from owned where status in ('researching','drafting','active')) as "activeCampaigns",
+           (select count(*)::int from audience) as researched,
+           outreach.*, responses.*, outcomes.*
+    from outreach cross join responses cross join outcomes
+  `);
+  if (!rows[0]) throw new Error("Missing dashboard summary");
+  return rows[0];
 }
 
-export async function countSentPitches(artistId: string, from: Date, to: Date): Promise<number> {
-  const [row] = await db
-    .select({ count })
-    .from(pitches)
-    .innerJoin(targets, eq(pitches.targetId, targets.id))
-    .innerJoin(campaigns, eq(targets.campaignId, campaigns.id))
-    .where(and(eq(campaigns.artistId, artistId), gte(pitches.sentAt, from), lt(pitches.sentAt, to)));
-  return row?.count ?? 0;
-}
-
-export async function countReplies(artistId: string, from: Date, to: Date): Promise<number> {
-  const [row] = await db
-    .select({ count })
-    .from(targetEvents)
-    .innerJoin(targets, eq(targetEvents.targetId, targets.id))
-    .innerJoin(campaigns, eq(targets.campaignId, campaigns.id))
-    .where(
-      and(
-        eq(campaigns.artistId, artistId),
-        eq(targetEvents.type, "reply"),
-        gte(targetEvents.createdAt, from),
-        lt(targetEvents.createdAt, to),
-      ),
-    );
-  return row?.count ?? 0;
-}
-
-export async function countWins(artistId: string, from: Date, to: Date): Promise<number> {
-  const [row] = await db
-    .select({ count })
-    .from(wins)
-    .innerJoin(campaigns, eq(wins.campaignId, campaigns.id))
-    .where(and(eq(campaigns.artistId, artistId), gte(wins.occurredAt, from), lt(wins.occurredAt, to)));
-  return row?.count ?? 0;
-}
-
-// All-time funnel counted per distinct target so follow-ups/regenerated pitches don't double count
-export async function getFunnel(artistId: string): Promise<Funnel> {
-  const [researched, approved, sent, replied, won] = await Promise.all([
-    db
-      .select({ count })
-      .from(targets)
-      .innerJoin(campaigns, eq(targets.campaignId, campaigns.id))
-      .where(eq(campaigns.artistId, artistId)),
-    db
-      .select({ count: sql<number>`count(distinct ${pitches.targetId})::int` })
-      .from(pitches)
-      .innerJoin(targets, eq(pitches.targetId, targets.id))
-      .innerJoin(campaigns, eq(targets.campaignId, campaigns.id))
-      .where(and(eq(campaigns.artistId, artistId), inArray(pitches.status, ["approved", "sent"]))),
-    db
-      .select({ count: sql<number>`count(distinct ${pitches.targetId})::int` })
-      .from(pitches)
-      .innerJoin(targets, eq(pitches.targetId, targets.id))
-      .innerJoin(campaigns, eq(targets.campaignId, campaigns.id))
-      .where(and(eq(campaigns.artistId, artistId), isNotNull(pitches.sentAt))),
-    db
-      .select({ count: sql<number>`count(distinct ${targetEvents.targetId})::int` })
-      .from(targetEvents)
-      .innerJoin(targets, eq(targetEvents.targetId, targets.id))
-      .innerJoin(campaigns, eq(targets.campaignId, campaigns.id))
-      .where(and(eq(campaigns.artistId, artistId), eq(targetEvents.type, "reply"))),
-    db
-      .select({ count: sql<number>`count(distinct ${wins.targetId})::int` })
-      .from(wins)
-      .innerJoin(campaigns, eq(wins.campaignId, campaigns.id))
-      .where(and(eq(campaigns.artistId, artistId), isNotNull(wins.targetId))),
-  ]);
-
-  return {
-    researched: researched[0]?.count ?? 0,
-    approved: approved[0]?.count ?? 0,
-    sent: sent[0]?.count ?? 0,
-    replied: replied[0]?.count ?? 0,
-    won: won[0]?.count ?? 0,
-  };
-}
-
-export async function listCampaignRows(artistId: string, limit: number) {
-  const rows = await db
+export function listCampaignRows(artistId: string, limit: number) {
+  return db
     .select({
       id: campaigns.id,
       name: campaigns.name,
       status: campaigns.status,
       releaseTitle: releases.title,
       coverKey: releases.coverKey,
-    })
-    .from(campaigns)
-    .innerJoin(releases, eq(campaigns.releaseId, releases.id))
-    .where(eq(campaigns.artistId, artistId))
-    .orderBy(desc(campaigns.createdAt))
-    .limit(limit);
-
-  if (rows.length === 0) return [];
-
-  // Fetch target totals in one grouped query instead of one query per campaign
-  const counts = await db
-    .select({
-      campaignId: targets.campaignId,
-      total: sql<number>`count(*)::int`,
+      total: sql<number>`count(${targets.id})::int`,
       contacted: sql<number>`count(*) filter (where ${targets.status} in ('sent','followed_up','replied','won','declined','no_response'))::int`,
     })
-    .from(targets)
-    .where(
-      inArray(
-        targets.campaignId,
-        rows.map((row) => row.id),
-      ),
-    )
-    .groupBy(targets.campaignId);
-
-  return rows.map((row) => {
-    const found = counts.find((item) => item.campaignId === row.id);
-    return { ...row, total: found?.total ?? 0, contacted: found?.contacted ?? 0 };
-  });
+    .from(campaigns)
+    .innerJoin(releases, and(eq(campaigns.releaseId, releases.id), eq(releases.artistId, artistId)))
+    .leftJoin(targets, eq(targets.campaignId, campaigns.id))
+    .where(eq(campaigns.artistId, artistId))
+    .groupBy(campaigns.id, releases.id)
+    .orderBy(desc(campaigns.createdAt))
+    .limit(limit);
 }

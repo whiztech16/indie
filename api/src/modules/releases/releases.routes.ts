@@ -1,3 +1,4 @@
+import { uploadHandler } from "../files/uploads";
 import { UPLOAD_LIMITS, createReleaseSchema, updateReleaseSchema } from "@indie/shared";
 import express, { Router } from "express";
 import { releaseRateLimit } from "../../middleware/rate-limit";
@@ -19,6 +20,8 @@ export const releasesRouter = Router();
 
 releasesRouter.use(requireAuth, requireOnboarded, releaseRateLimit);
 
+releasesRouter.post("/:id/:kind/upload-url", uploadHandler("release", "sign"));
+releasesRouter.post("/:id/:kind/complete-upload", uploadHandler("release", "complete"));
 releasesRouter.get("/", list);
 releasesRouter.post("/", validateBody(createReleaseSchema), create);
 releasesRouter.get("/:id", getOne);

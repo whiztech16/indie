@@ -46,7 +46,7 @@ export function LegalLayout({
       <Seo title={seoTitle} description={description} />
 
       <header className="mx-auto w-full max-w-6xl px-6">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-line py-6">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2 border-b border-line py-6">
           <button
             type="button"
             onClick={handleBack}
@@ -70,10 +70,10 @@ export function LegalLayout({
           </button>
 
           <Link to="/" aria-label="Indie home" className="justify-self-center">
-            <img src={LOGO_SRC} alt="Indie" className="h-10 w-auto" />
+            <img src={LOGO_SRC} alt="Indie" className="h-8 w-auto sm:h-10" />
           </Link>
 
-          <Link to={GET_STARTED_HREF} className={`${navLinkStyle} justify-self-end`}>
+          <Link to={GET_STARTED_HREF} className={`${navLinkStyle} justify-self-end text-xs sm:text-sm`}>
             Get started
           </Link>
         </div>

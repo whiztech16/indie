@@ -4,14 +4,14 @@ import { PHOTO_LIMITS, type ProfileUpdate } from "@indie/shared";
 import { imageSize } from "image-size";
 import { definedOnly } from "../../definedOnly";
 import { AppError, logError } from "../../errors";
-import { FILE_URL_SECONDS, storage } from "../../storage";
+import { FILE_URL_SECONDS, mediaPrefix, storage, storeMedia, type StagedUpload } from "../../storage";
 import { findArtistByUserId, updateArtist } from "./artists.repository";
 
-export type Profile = ReturnType<typeof toProfile>;
+export type Profile = Awaited<ReturnType<typeof toProfile>>;
 
-export function toProfile(artist: Artist) {
+export async function toProfile(artist: Artist) {
   return {
-    photoUrl: artist.photoKey ? storage.signedUrl(artist.photoKey, FILE_URL_SECONDS) : null,
+    photoUrl: artist.photoKey ? await storage.signedUrl(artist.photoKey, FILE_URL_SECONDS) : null,
     stageName: artist.stageName,
     country: artist.country,
     city: artist.city,
@@ -69,11 +69,6 @@ function photoExtension(data: Buffer): "jpg" | "png" {
   return info.type;
 }
 
-export async function getMyArtist(user: User): Promise<Profile | null> {
-  const artist = await findArtistByUserId(user.id);
-  return artist ? toProfile(artist) : null;
-}
-
 export async function updateMyArtist(user: User, data: ProfileUpdate): Promise<Profile> {
   const artist = await requireProfile(user);
 
@@ -100,18 +95,21 @@ export async function updateMyArtist(user: User, data: ProfileUpdate): Promise<P
   return toProfile(await updateArtist(user.id, changes));
 }
 
-export async function uploadMyPhoto(user: User, body: unknown): Promise<Profile> {
+export async function uploadMyPhoto(user: User, body: unknown, source?: StagedUpload): Promise<Profile> {
   const artist = await requireProfile(user);
   if (!Buffer.isBuffer(body) || body.length === 0) {
     throw new AppError(400, "Please choose a file to upload.");
   }
 
-  const key = `${artist.id}/photo/${randomUUID()}.${photoExtension(body)}`;
-  await storage.put(key, body);
+  if (source && artist.updatedAt.toISOString() !== source.revision) {
+    throw new AppError(409, "Profile changed during upload. Please retry.");
+  }
+  const key = `${mediaPrefix}${artist.id}/photo/${randomUUID()}.${photoExtension(body)}`;
+  await storeMedia(key, body, source);
 
   let updated: Artist;
   try {
-    updated = await updateArtist(user.id, { photoKey: key });
+    updated = await updateArtist(user.id, { photoKey: key }, artist.photoKey);
   } catch (err) {
     storage.remove(key).catch((removeErr) => logError(removeErr, { where: "removePhoto" }));
     throw err;
@@ -128,7 +126,7 @@ export async function removeMyPhoto(user: User): Promise<Profile> {
   if (!artist.photoKey) return toProfile(artist);
 
   const previous = artist.photoKey;
-  const updated = await updateArtist(user.id, { photoKey: null });
+  const updated = await updateArtist(user.id, { photoKey: null }, previous);
   storage.remove(previous).catch((err) => logError(err, { where: "removePhoto" }));
   return toProfile(updated);
 }

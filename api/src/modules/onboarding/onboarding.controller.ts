@@ -13,7 +13,7 @@ function stepHandler<T>(save: (user: User, data: T) => Promise<Artist>): Request
   return async (req, res, next) => {
     try {
       if (!req.user) throw new AppError(401, "Not signed in");
-      res.json(toProfile(await save(req.user, req.body)));
+      res.json(await toProfile(await save(req.user, req.body)));
     } catch (err) {
       next(err);
     }

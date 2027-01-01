@@ -3,11 +3,11 @@ import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { LOGO_SRC } from "../../lib/site";
 import { AccountMenu } from "./AccountMenu";
-import { BottomNav } from "./BottomNav";
 import { Sidebar } from "./Sidebar";
 
 function titleFor(pathname: string): string {
   if (pathname === "/app/releases" || pathname.startsWith("/app/releases/")) return "Releases";
+  if (pathname === "/app/outreach" || pathname.startsWith("/app/outreach/")) return "Outreach";
   if (pathname === "/app/profile" || pathname.startsWith("/app/profile/")) return "Profile";
   if (pathname === "/app/settings" || pathname.startsWith("/app/settings/")) return "Settings";
   return "Dashboard";
@@ -54,7 +54,7 @@ export function AppShell() {
             className="absolute inset-0 bg-black/40"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-[266px] bg-white shadow-xl">
+          <aside className="absolute inset-y-0 left-0 w-[min(266px,100%)] overflow-y-auto bg-white shadow-xl">
             <Sidebar onNavigate={() => setDrawerOpen(false)} />
           </aside>
         </div>
@@ -91,7 +91,7 @@ export function AppShell() {
             type="button"
             aria-label="Open menu"
             onClick={() => setDrawerOpen(true)}
-            className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-[14px] hover:bg-panel md:flex xl:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] hover:bg-panel xl:hidden"
           >
             <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
           </button>
@@ -143,15 +143,11 @@ export function AppShell() {
         </header>
 
         <main
-          className={`flex-1 px-4 pt-4 md:px-8 md:pb-10 md:pt-7 2xl:pb-12 2xl:pl-9 2xl:pr-8 2xl:pt-8 ${
-            isSettings ? "pb-8" : "pb-24 pt-6"
-          }`}
+          className="flex-1 px-4 pb-8 pt-6 md:px-8 md:pb-10 md:pt-7 2xl:pb-12 2xl:pl-9 2xl:pr-8 2xl:pt-8"
         >
           <Outlet />
         </main>
       </div>
-
-      {!isSettings && <BottomNav />}
     </div>
   );
 }

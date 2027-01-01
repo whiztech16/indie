@@ -2,7 +2,7 @@ import { useAuth } from "@clerk/react";
 import { RELEASE_TYPES, UPLOAD_LIMITS, createReleaseSchema } from "@indie/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, Link2, Music, Upload, Video } from "lucide-react";
-import { useId, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { ApiError, useApi, useUpload } from "../../../lib/api";
 import { issuesToErrors, withScheme } from "../../../lib/forms";
@@ -13,6 +13,7 @@ import { TYPE_LABELS, type Release } from "../hooks";
 import { saveRelease, type SaveProgress } from "../saveRelease";
 import { Field } from "./Field";
 import { useObjectUrl } from "./FilePicker";
+import { SavedVideo } from "./SavedVideo";
 
 const inputClass =
   "w-full rounded-xl border border-hairline bg-white px-4 py-3 text-sm text-body outline-none transition-colors placeholder:text-subtle/70 focus:border-black";
@@ -93,13 +94,26 @@ export function ReleaseForm({
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [snippetFile, setSnippetFile] = useState<File | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [removeVideo, setRemoveVideo] = useState(false);
+  const [checkingVideo, setCheckingVideo] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
 
   const coverPreview = useObjectUrl(coverFile) ?? release?.coverUrl ?? null;
   const snippetPreview = useObjectUrl(snippetFile) ?? release?.snippetUrl ?? null;
-  const videoPreview = useObjectUrl(videoFile) ?? release?.videoSnippetUrl ?? null;
+  const localVideo = useObjectUrl(videoFile);
+  const videoPreview = removeVideo ? null : localVideo ?? release?.videoSnippetUrl;
+
+  useEffect(() => {
+    if (!checkingVideo || !videoFile) return;
+    const timer = window.setTimeout(() => {
+      setCheckingVideo(false);
+      setVideoFile(null);
+      setErrors(current => ({ ...current, video: "Video preview timed out. Try an H.264 MP4." }));
+    }, 15000);
+    return () => window.clearTimeout(timer);
+  }, [checkingVideo, videoFile]);
 
   async function onCoverChange(file: File | null) {
     if (!file) {
@@ -128,20 +142,25 @@ export function ReleaseForm({
     }
     const problem = checkVideoSnippet(file);
     setErrors((current) => ({ ...current, video: problem }));
-    if (!problem) setVideoFile(file);
+    if (!problem) {
+      setRemoveVideo(false);
+      setCheckingVideo(true);
+      setVideoFile(file);
+    }
   }
 
-  function refreshRelease() {
+  function refreshRelease(saved?: Release) {
+    if (saved) queryClient.setQueryData(["release", userId, saved.id], saved);
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: ["releases", userId] }),
-      queryClient.invalidateQueries({ queryKey: ["release", userId, progress.current.id] }),
+      !saved && queryClient.invalidateQueries({ queryKey: ["release", userId, progress.current.id] }),
       queryClient.invalidateQueries({ queryKey: ["dashboard", userId] }),
     ]);
   }
 
   async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || checkingVideo) return;
     setFormError("");
     const form = new FormData(event.currentTarget);
     const text = (key: string) => {
@@ -185,12 +204,12 @@ export function ReleaseForm({
     setSaving(true);
 
     try {
-      await saveRelease(api, upload, progress.current, id, result.data, {
+      const saved = await saveRelease(api, upload, progress.current, id, result.data, {
         cover: coverFile,
         snippet: snippetFile,
         video: videoFile,
-      });
-      await refreshRelease();
+      }, removeVideo);
+      await refreshRelease(saved);
       if (onSaved) onSaved();
       else void navigate("/app/releases");
     } catch (caught) {
@@ -390,6 +409,7 @@ export function ReleaseForm({
             </p>
             <input
               id={videoInputId}
+              disabled={saving}
               type="file"
               accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
               className="sr-only"
@@ -400,11 +420,39 @@ export function ReleaseForm({
             />
             {videoPreview ? (
               <div className="flex flex-wrap items-center gap-4">
+                {!localVideo ? (
+                  <SavedVideo key={videoPreview} src={videoPreview}
+                    className="max-h-36 w-full max-w-[220px] rounded-2xl bg-black" />
+                ) : (
                 <video
+                  key={videoPreview}
                   src={videoPreview}
+                  preload="auto"
+                  onLoadedData={({ currentTarget }) => {
+                    if (!localVideo || localVideo !== videoPreview) return;
+                    const { duration, videoWidth } = currentTarget;
+                    const { snippetMinSeconds: min, snippetMaxSeconds: max } = UPLOAD_LIMITS;
+                    if (!videoWidth || !Number.isFinite(duration) || duration < min - 0.5 || duration > max + 0.5) {
+                      setVideoFile(null);
+                      setErrors(current => ({
+                        ...current, video: `Choose a playable video between ${min} and ${max} seconds.`,
+                      }));
+                    }
+                    setCheckingVideo(false);
+                  }}
+                  onError={() => {
+                    if (localVideo !== videoPreview) return;
+                    setCheckingVideo(false);
+                    setVideoFile(null);
+                    setErrors(current => ({
+                      ...current,
+                      video: "This browser cannot play this video. Try an H.264 MP4.",
+                    }));
+                  }}
                   controls
                   className="max-h-36 w-full max-w-[220px] rounded-2xl bg-black"
                 />
+                )}
                 <label
                   htmlFor={videoInputId}
                   className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-hairline bg-white px-5 text-sm font-medium text-body transition-colors hover:bg-panel"
@@ -412,6 +460,19 @@ export function ReleaseForm({
                   <Upload size={15} strokeWidth={1.75} aria-hidden="true" />
                   Replace video
                 </label>
+                <button
+                  type="button"
+                  disabled={saving}
+                  className="cursor-pointer text-sm font-medium text-danger"
+                  onClick={() => {
+                    setCheckingVideo(false);
+                    setRemoveVideo(!videoFile && Boolean(release?.videoSnippetUrl));
+                    setVideoFile(null);
+                    setErrors(current => ({ ...current, video: "" }));
+                  }}
+                >
+                  {videoFile && release?.videoSnippetUrl ? "Cancel replacement" : "Remove video"}
+                </button>
               </div>
             ) : (
               <label
@@ -428,6 +489,14 @@ export function ReleaseForm({
                 </p>
               </label>
             )}
+            {checkingVideo && <p role="status" className="text-sm text-subtle">Checking video…</p>}
+            {removeVideo && (
+              <p role="status" className="mt-2 text-sm text-subtle">
+                Saving will remove the video.{" "}
+                <button type="button" disabled={saving} onClick={() => setRemoveVideo(false)}
+                  className="cursor-pointer font-semibold underline">Undo</button>
+              </p>
+            )}
             {errors.video && (
               <p role="alert" className="mt-1.5 text-xs text-danger">
                 {errors.video}
@@ -440,7 +509,10 @@ export function ReleaseForm({
               <input
                 type="checkbox"
                 checked={rightsConfirmed}
-                onChange={(event) => setRightsConfirmed(event.target.checked)}
+                onChange={(event) => {
+                    setRightsConfirmed(event.target.checked);
+                    if (event.target.checked) setErrors(current => ({ ...current, rightsConfirmed: "" }));
+                  }}
                 className="h-4 w-4 shrink-0 cursor-pointer accent-black"
               />
               <span className="text-sm text-body">
@@ -523,7 +595,7 @@ export function ReleaseForm({
         )}
         <button
           type="submit"
-          disabled={saving}
+          disabled={saving || checkingVideo}
           className="w-full cursor-pointer rounded-full bg-black px-8 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#262626] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
           {saving

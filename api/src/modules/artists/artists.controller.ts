@@ -1,11 +1,11 @@
 import type { RequestHandler } from "express";
 import { AppError } from "../../errors";
-import { getMyArtist, removeMyPhoto, updateMyArtist, uploadMyPhoto } from "./artists.service";
+import { toProfile, removeMyPhoto, updateMyArtist, uploadMyPhoto } from "./artists.service";
 
 export const getMe: RequestHandler = async (req, res, next) => {
   try {
     if (!req.user) throw new AppError(401, "Not signed in");
-    res.json(await getMyArtist(req.user));
+    res.json(req.artist ? await toProfile(req.artist) : null);
   } catch (err) {
     next(err);
   }

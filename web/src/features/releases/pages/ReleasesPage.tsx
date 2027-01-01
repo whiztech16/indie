@@ -305,21 +305,7 @@ export function ReleasesPage() {
     <>
       <Seo title="Releases | Indie" noindex />
       <div className="max-w-6xl">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-5">
-          <div>
-            <h1 className="sr-only">Releases</h1>
-            <p className="text-sm text-subtle">
-              Your music releases for campaigns, outreach, and promotion.
-            </p>
-          </div>
-          <Link
-            to="/app/releases/new"
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white hover:bg-[#262626]"
-          >
-            <Plus size={17} strokeWidth={2} aria-hidden="true" />
-            Add release
-          </Link>
-        </header>
+        <h1 className="sr-only">Releases</h1>
 
         {isPending && (
           <div className="mt-6 space-y-3" aria-busy="true" aria-label="Loading releases">
@@ -348,22 +334,26 @@ export function ReleasesPage() {
         )}
 
         {!isPending && !error && data?.length === 0 && (
-          <div className="mt-10 flex flex-col items-center py-12 text-center">
-            <img
-              src={EMPTY_IMG}
-              alt=""
-              className="mb-4 h-36 w-auto select-none object-contain sm:h-40"
-            />
-            <h2 className="text-2xl font-bold tracking-[-0.5px] text-body">No releases yet.</h2>
-            <p className="mt-2 max-w-sm text-sm leading-6 text-subtle">
+          <div className="flex min-h-[calc(100vh-12rem)] flex-col items-center justify-center py-12 text-center">
+            <div className="mb-3 flex h-44 w-64 items-center justify-center overflow-hidden sm:h-52 sm:w-72">
+              <img
+                src={EMPTY_IMG}
+                alt=""
+                className="h-full w-full scale-[1.65] select-none object-contain"
+              />
+            </div>
+            <h2 className="text-3xl font-bold tracking-[-0.5px] text-body sm:text-4xl">
+              No releases yet.
+            </h2>
+            <p className="mt-3 max-w-md text-base leading-6 text-subtle">
               Add a release to start running campaigns, get media coverage, and grow your audience
               with Indie.
             </p>
             <Link
               to="/app/releases/new"
-              className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-black px-7 text-sm font-semibold text-white hover:bg-[#262626]"
+              className="mt-7 inline-flex h-12 items-center gap-2 rounded-full bg-black px-8 text-sm font-semibold text-white hover:bg-[#262626]"
             >
-              <Plus size={18} strokeWidth={2} aria-hidden="true" />
+              <Plus size={18} strokeWidth={2.25} aria-hidden="true" />
               Add release
             </Link>
           </div>
@@ -371,6 +361,19 @@ export function ReleasesPage() {
 
         {!isPending && !error && data && data.length > 0 && (
           <>
+            <header className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-5">
+              <p className="text-sm text-subtle">
+                Your music releases for campaigns, outreach, and promotion.
+              </p>
+              <Link
+                to="/app/releases/new"
+                className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white hover:bg-[#262626]"
+              >
+                <Plus size={17} strokeWidth={2} aria-hidden="true" />
+                Add release
+              </Link>
+            </header>
+
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm font-medium text-subtle">
                 {data.length} of {MAX_RELEASES} releases

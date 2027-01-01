@@ -14,7 +14,7 @@ const STATUS: Record<CampaignStatus, { label: string; chip: string; dot: string 
 };
 
 const GRID =
-  "grid items-center gap-3 grid-cols-[minmax(0,1.4fr)_auto_minmax(5rem,1fr)] md:gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_minmax(6rem,1fr)]";
+  "grid items-center gap-3 grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1.4fr)_auto_minmax(5rem,1fr)] md:gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_minmax(6rem,1fr)]";
 
 function CampaignRow({ campaign }: { campaign: DashboardCampaign }) {
   const status = STATUS[campaign.status];
@@ -29,7 +29,7 @@ function CampaignRow({ campaign }: { campaign: DashboardCampaign }) {
             <Music size={18} strokeWidth={1.75} aria-hidden="true" />
           </span>
         )}
-        <span className="truncate text-sm font-medium">{campaign.name}</span>
+        <span className="max-sm:[overflow-wrap:anywhere] sm:truncate text-sm font-medium">{campaign.name}</span>
       </div>
       <span className="hidden truncate text-sm text-subtle md:block">{campaign.releaseTitle}</span>
       <span
@@ -38,7 +38,7 @@ function CampaignRow({ campaign }: { campaign: DashboardCampaign }) {
         <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
         {status.label}
       </span>
-      <div title={`${campaign.contacted} of ${campaign.total} targets contacted`}>
+      <div className="max-sm:col-span-full" title={`${campaign.contacted} of ${campaign.total} targets contacted`}>
         <p className="text-sm">{campaign.percent}%</p>
         <div className="mt-1 h-2 rounded-full bg-hairline">
           <div
@@ -62,7 +62,7 @@ export function CampaignsCard({ data }: { data: DashboardData }) {
       className="flex min-h-[320px] flex-col rounded-xl border border-hairline bg-white p-5 md:rounded-2xl md:p-6 2xl:min-h-[378px] 2xl:rounded-[20px]"
       aria-labelledby="campaigns-heading"
     >
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 md:gap-4">
         <h2
           id="campaigns-heading"
           className="text-lg font-semibold leading-7 tracking-[-0.5px] text-body md:text-xl 2xl:text-2xl 2xl:leading-8"
@@ -96,7 +96,7 @@ export function CampaignsCard({ data }: { data: DashboardData }) {
             <span>Campaign</span>
             <span className="hidden md:block">Release</span>
             <span>Status</span>
-            <span>Progress</span>
+            <span className="hidden sm:block">Progress</span>
           </div>
           <ul>
             {data.campaigns.map((campaign) => (

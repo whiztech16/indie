@@ -1,6 +1,7 @@
 import { useAuth } from "@clerk/react";
-import { useQuery } from "@tanstack/react-query";
-import { useApi } from "../../lib/api";
+import { loadAccount } from "../../lib/query-cache";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError, useApi } from "../../lib/api";
 
 export type Me = {
   id: string;
@@ -11,13 +12,17 @@ export type Me = {
 
 export function useMe() {
   const api = useApi();
+  const client = useQueryClient();
   const { isLoaded, userId } = useAuth();
 
   return useQuery({
     queryKey: ["me", userId],
-    queryFn: () => api<Me>("/auth/me"),
+    queryFn: () => loadAccount(client, userId!, () => api("/auth/me?include=artist")),
     enabled: isLoaded && Boolean(userId),
     staleTime: 5 * 60_000,
-    retry: 1,
+    retry: (failures, error) => {
+      if (error instanceof ApiError && error.status < 500) return false;
+      return failures < 2;
+    },
   });
 }

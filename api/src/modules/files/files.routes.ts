@@ -1,7 +1,7 @@
 import path from "node:path";
 import { Router } from "express";
 import { AppError } from "../../errors";
-import { storage } from "../../storage";
+import { localStorage as storage } from "../../storage";
 
 const CONTENT_TYPES: Record<string, string> = {
   jpg: "image/jpeg",

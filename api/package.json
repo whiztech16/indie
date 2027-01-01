@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "test": "node --import tsx --test tests/clerk.test.mjs",
+    "test": "node --import tsx --test tests/clerk.test.mjs tests/uploads.test.mjs tests/performance.test.mjs",
     "dev": "tsx watch --env-file=../.env src/server.ts",
     "typecheck": "tsc --noEmit"
   },

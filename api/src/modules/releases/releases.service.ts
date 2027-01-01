@@ -1,9 +1,10 @@
+import { timed } from "../../performance";
 import { randomUUID } from "node:crypto";
 import type { Artist, Release } from "@indie/db";
 import type { CreateRelease, UpdateRelease } from "@indie/shared";
 import { definedOnly } from "../../definedOnly";
 import { AppError, logError } from "../../errors";
-import { FILE_URL_SECONDS, storage } from "../../storage";
+import { FILE_URL_SECONDS, mediaPrefix, storage, storeMedia, type StagedUpload } from "../../storage";
 import { inspectCover, inspectSnippet, inspectVideoSnippet } from "./release-files";
 import {
   countCampaigns,
@@ -18,9 +19,9 @@ import {
 
 const MAX_RELEASES = 10;
 
-export type ReleaseView = ReturnType<typeof toView>;
+export type ReleaseView = Awaited<ReturnType<typeof toView>>;
 
-export function toView(release: Release) {
+export async function toView(release: Release) {
   return {
     id: release.id,
     title: release.title,
@@ -29,10 +30,10 @@ export function toView(release: Release) {
     genre: release.genre,
     explicit: release.explicit,
     links: release.links,
-    coverUrl: release.coverKey ? storage.signedUrl(release.coverKey, FILE_URL_SECONDS) : null,
-    snippetUrl: release.snippetKey ? storage.signedUrl(release.snippetKey, FILE_URL_SECONDS) : null,
+    coverUrl: release.coverKey ? await storage.signedUrl(release.coverKey, FILE_URL_SECONDS) : null,
+    snippetUrl: release.snippetKey ? await storage.signedUrl(release.snippetKey, FILE_URL_SECONDS) : null,
     videoSnippetUrl: release.videoSnippetKey
-      ? storage.signedUrl(release.videoSnippetKey, FILE_URL_SECONDS)
+      ? await storage.signedUrl(release.videoSnippetKey, FILE_URL_SECONDS)
       : null,
     snippetRightsConfirmed: release.snippetRightsConfirmedAt != null,
     status: release.status,
@@ -53,7 +54,7 @@ function asBuffer(data: unknown): Buffer {
 }
 
 async function requireRelease(artist: Artist, id: string): Promise<Release> {
-  const release = await findRelease(artist.id, id);
+  const release = await timed("release", () => findRelease(artist.id, id));
   if (!release) throw new AppError(404, "Release not found");
   return release;
 }
@@ -64,7 +65,7 @@ function forget(key: string | null) {
 }
 
 export async function listMyReleases(artist: Artist): Promise<ReleaseView[]> {
-  return (await listReleases(artist.id)).map(toView);
+  return Promise.all((await listReleases(artist.id)).map(toView));
 }
 
 export async function getMyRelease(artist: Artist, id: string): Promise<ReleaseView> {
@@ -96,8 +97,10 @@ export async function updateMyRelease(
 ): Promise<ReleaseView> {
   const release = await requireRelease(artist, id);
 
+  const removedKey = data.removeVideo ? release.videoSnippetKey : null;
   const changes = Object.fromEntries(
     Object.entries({
+      videoSnippetKey: removedKey ? null : undefined,
       title: data.title,
       type: data.type,
       releaseDate: clearable(data.releaseDate),
@@ -110,8 +113,12 @@ export async function updateMyRelease(
   ) as Partial<NewRelease>;
 
   if (Object.keys(changes).length === 0) return toView(release);
-  const updated = await updateRelease(artist.id, id, changes);
+  const updated = await updateRelease(artist.id, id, changes, removedKey ? { field: "videoSnippetKey", value: removedKey } : undefined);
+  if (!updated && removedKey) {
+    throw new AppError(409, "This release changed. Reload it before removing the video.");
+  }
   if (!updated) throw new AppError(404, "Release not found");
+  forget(removedKey);
   return toView(updated);
 }
 
@@ -132,70 +139,65 @@ async function replaceFile(
   kind: "cover" | "snippet" | "video",
   ext: string,
   data: Buffer,
+  source?: StagedUpload,
 ): Promise<ReleaseView> {
-  const key = `${artist.id}/${kind}/${randomUUID()}.${ext}`;
-  const previous =
-    kind === "cover"
-      ? release.coverKey
-      : kind === "snippet"
-        ? release.snippetKey
-        : release.videoSnippetKey;
-
-  await storage.put(key, data);
+  const key = `${mediaPrefix}${artist.id}/${kind}/${randomUUID()}.${ext}`;
+  if (source && release.updatedAt.toISOString() !== source.revision) {
+    throw new AppError(409, "Release changed during upload. Please retry.");
+  }
+  const field = kind === "cover" ? "coverKey" : kind === "snippet" ? "snippetKey" : "videoSnippetKey";
+  const previous = release[field];
+  await storeMedia(key, data, source);
 
   let updated: Release | undefined;
   try {
-    const field =
-      kind === "cover"
-        ? { coverKey: key }
-        : kind === "snippet"
-          ? { snippetKey: key }
-          : { videoSnippetKey: key };
-    updated = await updateRelease(artist.id, release.id, field);
+    updated = await updateRelease(artist.id, release.id, { [field]: key }, { field, value: previous });
   } catch (error) {
     forget(key);
     throw error;
   }
   if (!updated) {
     forget(key);
-    throw new AppError(404, "Release not found");
+    throw new AppError(409, "Release changed during upload. Please retry.");
   }
 
   forget(previous);
   return toView(updated);
 }
 
-export async function uploadCover(artist: Artist, id: string, body: unknown): Promise<ReleaseView> {
+export async function uploadCover(artist: Artist, id: string, body: unknown, source?: StagedUpload): Promise<ReleaseView> {
   const release = await requireRelease(artist, id);
   const data = asBuffer(body);
-  const { ext } = inspectCover(data);
-  return replaceFile(artist, release, "cover", ext, data);
+  const { ext } = await timed("validate", async () => inspectCover(data));
+  return replaceFile(artist, release, "cover", ext, data, source);
 }
 
 export async function uploadSnippet(
   artist: Artist,
   id: string,
   body: unknown,
+  source?: StagedUpload,
 ): Promise<ReleaseView> {
   const release = await requireRelease(artist, id);
   if (!release.snippetRightsConfirmedAt) {
     throw new AppError(409, "Please confirm you own the snippet first.");
   }
   const data = asBuffer(body);
-  const { ext } = await inspectSnippet(data);
-  return replaceFile(artist, release, "snippet", ext, data);
+  const { ext } = await timed("validate", () => inspectSnippet(data));
+  return replaceFile(artist, release, "snippet", ext, data, source);
 }
 
 export async function uploadVideoSnippet(
   artist: Artist,
   id: string,
   body: unknown,
+  source?: StagedUpload,
 ): Promise<ReleaseView> {
   const release = await requireRelease(artist, id);
   if (!release.snippetRightsConfirmedAt) {
     throw new AppError(409, "Please confirm you own the snippet first.");
   }
   const data = asBuffer(body);
-  const { ext } = await inspectVideoSnippet(data);
-  return replaceFile(artist, release, "video", ext, data);
+  const { ext } = await timed("validate", () => inspectVideoSnippet(data));
+  return replaceFile(artist, release, "video", ext, data, source);
 }

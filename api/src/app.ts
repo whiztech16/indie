@@ -1,3 +1,4 @@
+import { startStage } from "./performance";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -31,7 +32,14 @@ if (env.CLERK_WEBHOOK_SIGNING_SECRET) {
   app.use("/api/webhooks", webhooksRouter);
 }
 
-app.use(clerkMiddleware({ authorizedParties }));
+const clerk = clerkMiddleware({ authorizedParties });
+app.use((req, res, next) => {
+  const end = startStage("clerk");
+  return clerk(req, res, err => {
+    end();
+    next(err);
+  });
+});
 app.use("/api", apiRateLimit);
 app.use(express.json({ limit: "100kb" }));
 

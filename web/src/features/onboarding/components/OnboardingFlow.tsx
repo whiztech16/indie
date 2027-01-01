@@ -1,10 +1,8 @@
 import { useAuth } from "@clerk/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
-  BudgetBand,
   GoalsStep as GoalsValues,
   IdentityStep as IdentityValues,
-  MainGoal,
   MusicStep as MusicValues,
   SocialStep as SocialValues,
 } from "@indie/shared";
@@ -16,6 +14,7 @@ import { AuthButton } from "../../auth/components/AuthButton";
 import { AuthHeading } from "../../auth/components/AuthHeading";
 import { useAuthShellNav } from "../../auth/components/AuthShell";
 import { useMe, type Me } from "../../auth/hooks";
+import type { ArtistAccountProfile as ArtistRow } from "../../settings/hooks";
 import { AUTH_MESSAGES } from "../../auth/utils";
 import { GoalsStep } from "./GoalsStep";
 import { IdentityStep } from "./IdentityStep";
@@ -30,23 +29,6 @@ type Draft = {
   music?: MusicValues;
   social?: SocialValues;
   goals?: GoalsValues;
-};
-
-type ArtistRow = {
-  stageName: string;
-  country: string | null;
-  city: string | null;
-  bio: string | null;
-  mainGenre: string | null;
-  subgenres: string[];
-  lyricsLanguage: string | null;
-  highlights: string | null;
-  musicLinks: Record<string, string>;
-  socialHandles: Record<string, string>;
-  targetCountries: string[];
-  mainGoal: MainGoal | null;
-  budgetBand: BudgetBand | null;
-  biggestChallenge: string | null;
 };
 
 const ORDER: StepName[] = ["identity", "music", "social", "goals"];
@@ -159,10 +141,14 @@ export function OnboardingFlow() {
     const run = queue.current.then(async () => {
       if (failed.current) return false;
       try {
-        await api(`/onboarding/${name}`, { method: "PUT", body: JSON.stringify(values) });
+        const profile = await api<ArtistRow>(`/onboarding/${name}`, { method: "PUT", body: JSON.stringify(values) });
+        if (name === "goals" && !profile.onboardingComplete) {
+          throw new Error("Onboarding did not finish");
+        }
+        queryClient.setQueryData(["artist", userId], profile);
         queryClient.setQueryData<Me>(["me", userId], (current) =>
           current
-            ? { ...current, onboardingStep: Math.max(current.onboardingStep, stepNumber) }
+            ? { ...current, onboardingStep: Math.max(current.onboardingStep, profile.onboardingStep) }
             : current,
         );
         return true;
@@ -184,8 +170,6 @@ export function OnboardingFlow() {
     queryClient.setQueryData<Me>(["me", userId], (current) =>
       current ? { ...current, onboardingStep: ORDER.length, onboardingComplete: true } : current,
     );
-    // Re-read from the database so the cache never disagrees with it
-    void queryClient.invalidateQueries({ queryKey: ["me", userId] });
     setFinishing(false);
     setDone(true);
   }

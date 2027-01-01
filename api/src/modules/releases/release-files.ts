@@ -57,7 +57,9 @@ export async function inspectSnippet(data: Buffer): Promise<{ ext: "mp3" | "wav"
 
   let seconds: number | undefined;
   try {
-    seconds = (await parseBuffer(data)).format.duration;
+    const { format } = await parseBuffer(data);
+    if (format.trackInfo?.some(track => track.video)) throw new Error("Expected audio only");
+    seconds = format.duration;
   } catch {
     throw new AppError(400, "We could not read that audio file. Please try another.");
   }
@@ -102,13 +104,17 @@ export async function inspectVideoSnippet(data: Buffer): Promise<{ ext: "mp4" | 
 
   let seconds: number | undefined;
   try {
-    seconds = (await parseBuffer(data)).format.duration;
+    const { format } = await parseBuffer(data);
+    if (!format.trackInfo?.some(track => track.video || track.type === 1)) {
+      throw new Error("Missing video stream");
+    }
+    seconds = format.duration;
   } catch {
-    seconds = undefined;
+    throw new AppError(400, "We could not read a video stream. Please try another file.");
   }
 
   const { snippetMinSeconds: min, snippetMaxSeconds: max } = UPLOAD_LIMITS;
-  if (seconds !== undefined && (seconds < min - TOLERANCE_SECONDS || seconds > max + TOLERANCE_SECONDS)) {
+  if (!seconds || seconds < min - TOLERANCE_SECONDS || seconds > max + TOLERANCE_SECONDS) {
     throw new AppError(400, `Your video snippet must be ${min} to ${max} seconds long.`);
   }
   return { ext };

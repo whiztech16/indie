@@ -16,6 +16,7 @@ import { safeHref } from "../../../lib/forms";
 import { ApiError } from "../../../lib/api";
 import { PlatformIcon } from "../../settings/components/PlatformIcon";
 import { ReleaseForm } from "../components/ReleaseForm";
+import { SavedVideo } from "../components/SavedVideo";
 import { TYPE_LABELS, useDeleteRelease, useRelease } from "../hooks";
 
 type TabKey = "overview" | "campaigns" | "outreach";
@@ -50,8 +51,10 @@ export function EditReleasePage() {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { data, error, isPending, refetch } = useRelease(id);
   const remove = useDeleteRelease();
+  // Keep the observer from fetching the deleted record while navigating back.
+  const deleting = remove.variables === id && (remove.isPending || remove.isSuccess);
+  const { data, error, isPending, refetch } = useRelease(id, deleting);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const [tab, setTab] = useState<TabKey>("overview");
@@ -382,9 +385,9 @@ export function EditReleasePage() {
               <div>
                 <h2 className="text-base font-bold text-body">Video</h2>
                 {data.videoSnippetUrl ? (
-                  <video
+                  <SavedVideo
+                    key={data.videoSnippetUrl}
                     src={data.videoSnippetUrl}
-                    controls
                     className="mt-3 max-h-56 w-full max-w-sm rounded-2xl bg-black"
                   />
                 ) : (

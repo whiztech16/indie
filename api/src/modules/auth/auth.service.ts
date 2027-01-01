@@ -1,10 +1,10 @@
 import { clerkClient } from "@clerk/express";
-import type { User } from "@indie/db";
+import type { Artist, User } from "@indie/db";
 import { sendWelcomeEmail } from "@indie/services/email";
 import { env } from "../../env";
 import { AppError } from "../../errors";
 import { findArtistByUserId } from "../artists/artists.repository";
-import { createUserIfMissing, findUserByClerkId, updateUserEmail } from "./auth.repository";
+import { createUserIfMissing, findAccountByClerkId, updateUserEmail } from "./auth.repository";
 
 function sendWelcome(email: string): void {
   if (!env.BREVO_API_KEY || !env.BREVO_SENDER_EMAIL) return;
@@ -29,8 +29,8 @@ export async function syncUserFromClerk(clerkUserId: string, email: string): Pro
   return user;
 }
 
-export async function getOrCreateUser(clerkUserId: string): Promise<User> {
-  const existing = await findUserByClerkId(clerkUserId);
+export async function resolveAccount(clerkUserId: string) {
+  const existing = await findAccountByClerkId(clerkUserId);
   if (existing) return existing;
 
   const clerkUser = await clerkClient.users.getUser(clerkUserId);
@@ -38,11 +38,11 @@ export async function getOrCreateUser(clerkUserId: string): Promise<User> {
   if (!primary) throw new AppError(403, "Account has no email address");
   if (primary.verification?.status !== "verified") throw new AppError(403, "Verify your email first");
 
-  return syncUserFromClerk(clerkUserId, primary.emailAddress);
+  const user = await syncUserFromClerk(clerkUserId, primary.emailAddress);
+  return { user, artist: await findArtistByUserId(user.id) };
 }
 
-export async function getCurrentUser(user: User) {
-  const artist = await findArtistByUserId(user.id);
+export function getCurrentUser(user: User, artist?: Artist) {
   return {
     id: user.id,
     email: user.email,

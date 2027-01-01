@@ -1,5 +1,15 @@
-import { db, eq, users } from "@indie/db";
+import { artists, db, eq, users } from "@indie/db";
 import type { User } from "@indie/db";
+
+// One account per Clerk ID and at most one artist per user. New users may have no artist yet.
+export async function findAccountByClerkId(clerkUserId: string) {
+  const [account] = await db
+    .select({ user: users, artist: artists })
+    .from(users)
+    .leftJoin(artists, eq(artists.userId, users.id))
+    .where(eq(users.clerkUserId, clerkUserId));
+  return account;
+}
 
 export async function findUserByClerkId(clerkUserId: string): Promise<User | undefined> {
   const [user] = await db.select().from(users).where(eq(users.clerkUserId, clerkUserId));

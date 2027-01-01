@@ -41,7 +41,10 @@ const releaseFields = {
 };
 
 export const createReleaseSchema = z.object(releaseFields).strict();
-export const updateReleaseSchema = z.object(releaseFields).partial().strict();
+export const updateReleaseSchema = z
+  .object({ ...releaseFields, removeVideo: z.literal(true) })
+  .partial()
+  .strict();
 
 export type CreateRelease = z.infer<typeof createReleaseSchema>;
 export type UpdateRelease = z.infer<typeof updateReleaseSchema>;

@@ -4,6 +4,7 @@ import type { BudgetBand, MainGoal, ProfileUpdate } from "@indie/shared";
 import { useApi } from "../../lib/api";
 
 export type ArtistAccountProfile = {
+  photoUrl: string | null;
   stageName: string;
   country: string | null;
   city: string | null;

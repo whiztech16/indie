@@ -35,24 +35,52 @@ export function useApi() {
   );
 }
 
+type UploadPlan = { mode: "local" } | { mode: "r2"; url: string; ticket: unknown };
+
 export function useUpload() {
+  const api = useApi();
   const { getToken } = useAuth();
 
   return useCallback(
     async <T>(path: string, file: File): Promise<T> => {
+      if (!file.size) throw new ApiError(400, "Choose a non-empty file.");
+      const plan = await api<UploadPlan>(path + "/upload-url", {
+        method: "POST",
+        body: JSON.stringify({ size: file.size }),
+      });
+      if (plan.mode === "r2") {
+        // Never forward Clerk credentials to the object store.
+        const result = await fetch(plan.url, {
+          method: "PUT",
+          body: file,
+          credentials: "omit",
+          redirect: "error",
+          headers: { "Content-Type": "application/octet-stream" },
+          signal: AbortSignal.timeout(300_000),
+        }).catch(() => {
+          throw new ApiError(503, "Upload interrupted. Check your connection and retry.");
+        });
+        if (!result.ok) throw new ApiError(result.status, "Upload failed. Please retry.");
+        return api<T>(path + "/complete-upload", {
+          method: "POST",
+          body: JSON.stringify(plan.ticket),
+          signal: AbortSignal.timeout(120_000),
+        });
+      }
+
       const token = await getToken();
-      const response = await fetch(`/api/v1${path}`, {
+      const response = await fetch("/api/v1" + path, {
         method: "PUT",
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(120_000),
         headers: {
           "Content-Type": file.type || "application/octet-stream",
-          Authorization: `Bearer ${token}`,
+          Authorization: "Bearer " + token,
         },
         body: file,
       });
       if (!response.ok) throw await toError(response);
       return (await response.json()) as T;
     },
-    [getToken],
+    [api, getToken],
   );
 }

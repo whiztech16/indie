@@ -3,13 +3,15 @@ import { useMe } from "../../features/auth/hooks";
 import { AUTH_MESSAGES } from "../../features/auth/utils";
 import { ONBOARDING_PATH } from "../../lib/site";
 import { AppShellSkeleton } from "./AppShellSkeleton";
+import { ApiError } from "../../lib/api";
 
 // Database-backed gate: only users who finished onboarding get through
 export function OnboardedRoute() {
   const { data, error, isPending, refetch } = useMe();
 
   if (isPending) return <AppShellSkeleton />;
-  if (error || !data) {
+  // A failed background refresh should not unmount a form with unsaved changes.
+  if (!data || (error instanceof ApiError && error.status < 500)) {
     return (
       <div className="p-8">
         <p role="alert" className="text-sm text-red-600">

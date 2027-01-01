@@ -1,65 +1,67 @@
-import { createBrowserRouter } from "react-router";
-import { AppShell } from "./components/layout/AppShell";
-import { OnboardedRoute } from "./components/layout/OnboardedRoute";
-import { ProtectedRoute } from "./components/layout/ProtectedRoute";
-import { AuthShell } from "./features/auth/components/AuthShell";
-import { ForgotPasswordPage } from "./features/auth/pages/ForgotPasswordPage";
-import { LoginPage } from "./features/auth/pages/LoginPage";
-import { SignUpPage } from "./features/auth/pages/SignUpPage";
-import { SsoCallbackPage } from "./features/auth/pages/SsoCallbackPage";
-import { NotFoundPage } from "./features/errors/pages/NotFoundPage";
+import { createBrowserRouter, useLocation } from "react-router";
+import { AppShellSkeleton } from "./components/layout/AppShellSkeleton";
 import { LandingPage } from "./features/landing/pages/LandingPage";
-import { PrivacyPage } from "./features/legal/pages/PrivacyPage";
-import { TermsPage } from "./features/legal/pages/TermsPage";
-import { OnboardingPage } from "./features/onboarding/pages/OnboardingPage";
-import { DashboardPage } from "./features/dashboard/pages/DashboardPage";
-import { SettingsPage } from "./features/settings/pages/SettingsPage";
-import { AccountSettingsPage } from "./features/settings/pages/AccountSettingsPage";
-import { SecuritySettingsPage } from "./features/settings/pages/SecuritySettingsPage";
-import { ProfilePage } from "./features/profile/pages/ProfilePage";
-import { EditReleasePage } from "./features/releases/pages/EditReleasePage";
-import { NewReleasePage } from "./features/releases/pages/NewReleasePage";
-import { ReleasesPage } from "./features/releases/pages/ReleasesPage";
+
+function AccountFallback() {
+  return useLocation().pathname.startsWith("/app") ? <AppShellSkeleton /> : null;
+}
+
+// Keep route matching synchronous so the router can load matched layouts and pages in parallel.
+const protectedRoute = { Component: async () => (await import("./components/layout/ProtectedRoute")).ProtectedRoute };
 
 export const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
-  { path: "/sso-callback", element: <SsoCallbackPage /> },
-  { path: "/privacy", element: <PrivacyPage /> },
-  { path: "/terms", element: <TermsPage /> },
   {
-    element: <AuthShell />,
+    HydrateFallback: () => null,
     children: [
-      { path: "/login", element: <LoginPage /> },
-      { path: "/signup", element: <SignUpPage /> },
-      { path: "/forgot-password", element: <ForgotPasswordPage /> },
-      {
-        element: <ProtectedRoute />,
-        children: [{ path: "/onboarding", element: <OnboardingPage /> }],
-      },
+      { path: "/privacy", lazy: { Component: async () => (await import("./features/legal/pages/PrivacyPage")).PrivacyPage } },
+      { path: "/terms", lazy: { Component: async () => (await import("./features/legal/pages/TermsPage")).TermsPage } },
+      { path: "*", lazy: { Component: async () => (await import("./features/errors/pages/NotFoundPage")).NotFoundPage } },
     ],
   },
   {
-    element: <ProtectedRoute />,
+    lazy: { Component: async () => (await import("./AccountProviders")).AccountProviders },
+    HydrateFallback: AccountFallback,
     children: [
+      { path: "/sso-callback", lazy: { Component: async () => (await import("./features/auth/pages/SsoCallbackPage")).SsoCallbackPage } },
       {
-        element: <OnboardedRoute />,
+        lazy: { Component: async () => (await import("./features/auth/components/AuthShell")).AuthShell },
+        children: [
+          { path: "/login", lazy: { Component: async () => (await import("./features/auth/pages/LoginPage")).LoginPage } },
+          { path: "/signup", lazy: { Component: async () => (await import("./features/auth/pages/SignUpPage")).SignUpPage } },
+          { path: "/forgot-password", lazy: { Component: async () => (await import("./features/auth/pages/ForgotPasswordPage")).ForgotPasswordPage } },
+          {
+            lazy: protectedRoute,
+            children: [
+              { path: "/onboarding", lazy: { Component: async () => (await import("./features/onboarding/pages/OnboardingPage")).OnboardingPage } },
+            ],
+          },
+        ],
+      },
+      {
+        lazy: protectedRoute,
         children: [
           {
-            element: <AppShell />,
+            lazy: { Component: async () => (await import("./components/layout/OnboardedRoute")).OnboardedRoute },
             children: [
-              { path: "/app", element: <DashboardPage /> },
-              { path: "/app/releases", element: <ReleasesPage /> },
-              { path: "/app/releases/new", element: <NewReleasePage /> },
-              { path: "/app/releases/:id", element: <EditReleasePage /> },
-              { path: "/app/profile", element: <ProfilePage /> },
-              { path: "/app/settings", element: <SettingsPage /> },
-              { path: "/app/settings/account", element: <AccountSettingsPage /> },
-              { path: "/app/settings/security", element: <SecuritySettingsPage /> },
+              {
+                lazy: { Component: async () => (await import("./components/layout/AppShell")).AppShell },
+                children: [
+                  { path: "/app", lazy: { Component: async () => (await import("./features/dashboard/pages/DashboardPage")).DashboardPage } },
+                  { path: "/app/releases", lazy: { Component: async () => (await import("./features/releases/pages/ReleasesPage")).ReleasesPage } },
+                  { path: "/app/releases/new", lazy: { Component: async () => (await import("./features/releases/pages/NewReleasePage")).NewReleasePage } },
+                  { path: "/app/releases/:id", lazy: { Component: async () => (await import("./features/releases/pages/EditReleasePage")).EditReleasePage } },
+                  { path: "/app/outreach", lazy: { Component: async () => (await import("./features/outreach/pages/OutreachPage")).OutreachPage } },
+                  { path: "/app/profile", lazy: { Component: async () => (await import("./features/profile/pages/ProfilePage")).ProfilePage } },
+                  { path: "/app/settings", lazy: { Component: async () => (await import("./features/settings/pages/SettingsPage")).SettingsPage } },
+                  { path: "/app/settings/account", lazy: { Component: async () => (await import("./features/settings/pages/AccountSettingsPage")).AccountSettingsPage } },
+                  { path: "/app/settings/security", lazy: { Component: async () => (await import("./features/settings/pages/SecuritySettingsPage")).SecuritySettingsPage } },
+                ],
+              },
             ],
           },
         ],
       },
     ],
   },
-  { path: "*", element: <NotFoundPage /> },
 ]);
